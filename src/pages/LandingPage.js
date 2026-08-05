@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import logo from '../assets/instant path.png';
 import heroImage from '../assets/money.png';
+import SiteFooter from '../components/SiteFooter';
 import '../App.css';
 
 const INTEREST_RATE = 0.3;
@@ -311,64 +312,14 @@ function LandingPage() {
             <Link to="/login" className="btn btn-primary btn-lg">
               Start Your Application
             </Link>
-            <a href="#footer" className="btn btn-outline btn-lg">
+            <Link to="/contact" className="btn btn-outline btn-lg">
               Contact Advisor
-            </a>
+            </Link>
           </div>
         </section>
       </main>
 
-      <footer className="footer" id="footer">
-        <div className="footer-grid">
-          <div className="footer-brand">
-            <img src={logo} alt="Instant Path Cash Loan" />
-            <p>
-              Empowering Namibia with transparent, digital-first financial solutions.
-              Fast, fair, and focused on your path forward.
-            </p>
-            <div className="social-links">
-              <a href="#footer" aria-label="Facebook">
-                f
-              </a>
-              <a href="#footer" aria-label="Instagram">
-                ○
-              </a>
-              <a href="mailto:support@instantpath.com.na" aria-label="Email">
-                ✉
-              </a>
-            </div>
-          </div>
-
-          <div>
-            <h4>Company</h4>
-            <a href="#footer">About Us</a>
-            <a href="#footer">Our Mission</a>
-            <a href="#footer">Contact</a>
-            <a href="#footer">Careers</a>
-          </div>
-
-          <div>
-            <h4>Product</h4>
-            <a href="#calculator">Cash Loans</a>
-            <a href="#calculator">Loan Calculator</a>
-            <a href="#calculator">Application Process</a>
-            <a href="#stories">FAQ</a>
-          </div>
-
-          <div>
-            <h4>Legal</h4>
-            <a href="#footer">Privacy Policy</a>
-            <a href="#footer">Terms of Service</a>
-            <a href="#footer">Regulatory Status</a>
-            <a href="#footer">Complaints</a>
-          </div>
-        </div>
-
-        <div className="footer-bottom">
-          <span>© 2024 Instant Path Cash Loans. All rights reserved.</span>
-          <span className="compliant-badge">NAMFISA Compliant</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

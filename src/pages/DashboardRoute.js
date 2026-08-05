@@ -1,15 +1,15 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
+import { getAuth, getDisplayName } from '../services/authStorage';
 
 function DashboardRoute() {
-  const location = useLocation();
-  const userName = location.state?.userName;
+  const auth = getAuth();
 
-  if (!userName) {
+  if (!auth?.token) {
     return <Navigate to="/login" replace />;
   }
 
-  return <DashboardPage userName={userName} />;
+  return <DashboardPage userName={getDisplayName(auth.user)} />;
 }
 
 export default DashboardRoute;

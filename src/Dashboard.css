@@ -70,7 +70,6 @@
 .dashboard-user {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
 }
 
 .dashboard-user strong,
@@ -81,13 +80,6 @@
 .dashboard-user span {
   color: #6b7280;
   font-size: 0.82rem;
-}
-
-.dashboard-user img {
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  object-fit: cover;
 }
 
 .dashboard-logout {
@@ -379,6 +371,14 @@
   color: #15803d;
 }
 
+.status-pill--pending {
+  background: #fff7ed;
+}
+
+.status-pill--pending strong {
+  color: #c2410c;
+}
+
 .welcome-icon {
   display: flex;
   align-items: center;
@@ -626,6 +626,46 @@
   font-weight: 700;
 }
 
+.issue-status {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.issue-status--pending {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.issue-status--progress {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.issue-status--completed {
+  background: #ecfdf3;
+  color: #15803d;
+}
+
+.issue-admin-comment {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.issue-admin-comment strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: #0f172a;
+}
+
 .nominee-empty {
   padding: 1.25rem;
   border-radius: 18px;
@@ -788,10 +828,23 @@
   color: #f58220;
 }
 
+.step.is-complete {
+  color: #15803d;
+}
+
+.step.is-complete span {
+  background: #ecfdf3;
+  color: #15803d;
+}
+
 .step-line {
   width: 36px;
   height: 2px;
   background: #eceff3;
+}
+
+.step-line.is-complete {
+  background: #86efac;
 }
 
 .application-form label {
@@ -1013,10 +1066,565 @@
   color: #1a1c1e;
 }
 
+.doc-card-wrap {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.doc-card.is-uploaded {
+  border-color: #86efac;
+  background: #ecfdf3;
+}
+
+.doc-file-name {
+  word-break: break-word;
+}
+
+.doc-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.doc-selected-link {
+  color: #c2410c;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.doc-selected-link:hover {
+  text-decoration: underline;
+}
+
+.doc-remove {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #e4e8ed;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.doc-remove:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.docs-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 320px;
+}
+
+.apply-docs-display {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #e4e8ed;
+}
+
+.apply-docs-preview-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.apply-docs-preview-list--review {
+  margin-top: 1rem;
+}
+
+.apply-doc-preview {
+  overflow: hidden;
+  border: 1px solid #e4e8ed;
+  border-radius: 16px;
+  background: #fafbfc;
+}
+
+.apply-doc-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #e4e8ed;
+  background: #ffffff;
+}
+
+.apply-doc-preview-head strong {
+  display: block;
+  color: #1a1c1e;
+}
+
+.apply-doc-preview-head span {
+  display: block;
+  margin-top: 0.15rem;
+  color: #6b7280;
+  font-size: 0.82rem;
+  word-break: break-word;
+}
+
+.apply-doc-preview-frame {
+  display: block;
+  width: 100%;
+  height: 280px;
+  border: none;
+  background: #ffffff;
+}
+
+.apply-review-docs li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #eef1f4;
+}
+
+.apply-review-docs li:last-child {
+  border-bottom: none;
+}
+
+.apply-review-docs li.is-missing em {
+  color: #b91c1c;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.apply-review-doc-meta {
+  display: grid;
+  gap: 0.15rem;
+  text-align: right;
+}
+
+.apply-review-doc-meta strong {
+  color: #1a1c1e;
+  font-size: 0.88rem;
+  word-break: break-word;
+}
+
+.apply-review-doc-meta small {
+  color: #6b7280;
+}
+
 .application-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+.applications-section {
+  margin-top: 0.5rem;
+}
+
+.loan-details-card {
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  background: #ffffff;
+  border: 1px solid #e4e8ed;
+  border-radius: 20px;
+}
+
+.loan-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.loan-details-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: #fafbfc;
+}
+
+.loan-details-item span {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.loan-details-item strong {
+  color: #1a1c1e;
+  font-size: 0.95rem;
+}
+
+.loan-details-schedule {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #eef1f4;
+}
+
+.loan-details-schedule h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: #1a1c1e;
+}
+
+.repayment-schedule-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.repayment-schedule-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #e4e8ed;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.repayment-schedule-card__label {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.repayment-schedule-card__date {
+  color: #1a1c1e;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.repayment-schedule-card__status {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.repayment-schedule-card--pending {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.repayment-schedule-card--pending .repayment-schedule-card__status {
+  color: #c2410c;
+}
+
+.repayment-schedule-card--collected {
+  background: #ecfdf3;
+  border-color: #bbf7d0;
+}
+
+.repayment-schedule-card--collected .repayment-schedule-card__status {
+  color: #15803d;
+}
+
+.repayment-schedule-card--info,
+.repayment-schedule-card--rejected {
+  grid-column: 1 / -1;
+}
+
+.repayment-schedule-card--info {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.repayment-schedule-card--rejected {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.repayment-schedule-card--rejected .application-decision-reason {
+  max-width: none;
+}
+
+.loan-details-note {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.applications-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.applications-head .btn-primary {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.applications-table-wrap {
+  overflow-x: auto;
+  background: #ffffff;
+  border: 1px solid #e4e8ed;
+  border-radius: 18px;
+}
+
+.applications-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.applications-table th,
+.applications-table td {
+  padding: 1rem 1.1rem;
+  border-bottom: 1px solid #eef1f4;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.applications-table th {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+  background: #fafbfc;
+}
+
+.applications-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.applications-table tbody tr:hover {
+  background: #fafbfc;
+}
+
+.application-decision-reason {
+  display: block;
+  max-width: 240px;
+  color: #b91c1c;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.application-deduction-dates {
+  margin: 0;
+  padding-left: 1.1rem;
+  max-width: 280px;
+  color: #166534;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.application-deduction-dates li + li {
+  margin-top: 0.45rem;
+}
+
+.application-deduction-dates li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.application-collection-status {
+  color: #9a3412;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.application-collection-status--collected {
+  color: #166534;
+}
+
+.nominee-empty .btn-primary {
+  margin-top: 1rem;
+}
+
+.apply-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.5rem;
+  overflow-y: auto;
+  background: rgba(17, 24, 39, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.apply-modal {
+  width: min(920px, 100%);
+  margin: auto;
+  padding: 1.5rem 1.75rem 1.75rem;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+}
+
+.apply-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.apply-modal-header h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.45rem;
+}
+
+.apply-modal-header p {
+  margin: 0;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.apply-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.apply-modal-close:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+.apply-modal-close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.apply-modal-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.apply-modal-stepper-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.apply-step {
+  min-height: 280px;
+}
+
+.apply-review h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.apply-review-note {
+  margin: 0 0 1rem;
+  color: #6b7280;
+}
+
+.apply-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.apply-review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e4e8ed;
+  border-radius: 14px;
+  background: #fafbfc;
+}
+
+.apply-review-item span {
+  color: #6b7280;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.apply-review-item strong {
+  color: #1a1c1e;
+  font-size: 1rem;
+}
+
+.apply-review-item--highlight {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.apply-review-item--highlight strong {
+  color: #c2410c;
+}
+
+.apply-review-section {
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.85rem;
+  border: 1px solid #e4e8ed;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.apply-review-section h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.apply-review-section p {
+  margin: 0;
+  color: #4b5563;
+  line-height: 1.55;
+}
+
+.apply-review-docs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #4b5563;
+}
+
+.application-status {
+  display: inline-block;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.application-status--pending {
+  background: #fff7ed;
+  color: #c2410c;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.application-status--approved {
+  background: #ecfdf3;
+  color: #15803d;
+}
+
+.application-status--completed {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.application-status--rejected {
+  background: #fef2f2;
+  color: #b91c1c;
 }
 
 .btn-secondary {
@@ -1082,6 +1690,15 @@
     grid-template-columns: 1fr;
   }
 
+  .applications-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .applications-head .btn-primary {
+    width: 100%;
+  }
+
   .application-head {
     flex-direction: column;
     gap: 1rem;
@@ -1114,11 +1731,6 @@
 
   .dashboard-brand span {
     font-size: 0.95rem;
-  }
-
-  .dashboard-user img {
-    width: 36px;
-    height: 36px;
   }
 
   .dashboard-user strong {
@@ -1269,6 +1881,29 @@
   .issues-grid {
     grid-template-columns: 1fr;
     gap: 0.75rem;
+  }
+
+  .apply-modal {
+    padding: 1.15rem 1rem 1.25rem;
+    border-radius: 16px;
+  }
+
+  .apply-modal-overlay {
+    padding: 0.75rem;
+  }
+
+  .apply-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .apply-step {
+    min-height: 0;
+  }
+
+  .applications-table th,
+  .applications-table td {
+    padding: 0.85rem 0.75rem;
+    font-size: 0.88rem;
   }
 
   .apply-summary {

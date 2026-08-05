@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthShell, { FORGOT_PASSWORD_INFO } from '../components/AuthShell';
+import * as authApi from '../api/auth';
+import { getApiErrorMessage } from '../services/authStorage';
 
 const OTP_LENGTH = 6;
 
@@ -15,6 +17,7 @@ function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [formError, setFormError] = useState('');
   const [formMessage, setFormMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (step === 'otp') {
@@ -22,7 +25,7 @@ function ForgotPasswordPage() {
     }
   }, [step]);
 
-  const handleRequestReset = (event) => {
+  const handleRequestReset = async (event) => {
     event.preventDefault();
 
     if (!phone.trim()) {
@@ -32,8 +35,17 @@ function ForgotPasswordPage() {
 
     setFormError('');
     setFormMessage('');
-    setOtp(Array(OTP_LENGTH).fill(''));
-    setStep('otp');
+    setIsLoading(true);
+
+    try {
+      await authApi.forgotPassword(phone);
+      setOtp(Array(OTP_LENGTH).fill(''));
+      setStep('otp');
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to send reset code.'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleOtpChange = (index, value) => {
@@ -53,7 +65,7 @@ function ForgotPasswordPage() {
     }
   };
 
-  const handleVerifyOtp = (event) => {
+  const handleVerifyOtp = async (event) => {
     event.preventDefault();
     const code = otp.join('');
 
@@ -63,14 +75,23 @@ function ForgotPasswordPage() {
     }
 
     setFormError('');
-    setStep('reset');
+    setIsLoading(true);
+
+    try {
+      await authApi.verifyOtp(phone, code, 'password_reset');
+      setStep('reset');
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Invalid or expired verification code.'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleResetPassword = (event) => {
+  const handleResetPassword = async (event) => {
     event.preventDefault();
 
-    if (password.length < 6) {
-      setFormError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setFormError('Password must be at least 8 characters.');
       return;
     }
 
@@ -80,10 +101,35 @@ function ForgotPasswordPage() {
     }
 
     setFormError('');
-    setFormMessage('Your password has been updated. You can now sign in.');
-    setTimeout(() => {
-      navigate('/login');
-    }, 1200);
+    setFormMessage('');
+    setIsLoading(true);
+
+    try {
+      await authApi.resetPassword(phone, otp.join(''), password);
+      setFormMessage('Your password has been updated. You can now sign in.');
+      setTimeout(() => {
+        navigate('/login');
+      }, 1200);
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to reset your password.'));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setFormError('');
+    setIsLoading(true);
+
+    try {
+      await authApi.forgotPassword(phone);
+      setOtp(Array(OTP_LENGTH).fill(''));
+      otpRefs.current[0]?.focus();
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to resend reset code.'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -120,17 +166,18 @@ function ForgotPasswordPage() {
                 <input
                   id="reset-phone"
                   type="tel"
-                  placeholder="+264 81 000 0000"
+                  placeholder="081 000 0000"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   autoComplete="tel"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
-              <button className="auth-submit" type="submit">
-                Send Reset Code
-                <span aria-hidden="true">→</span>
+              <button className="auth-submit" type="submit" disabled={isLoading}>
+                {isLoading ? 'Sending Code...' : 'Send Reset Code'}
+                {!isLoading && <span aria-hidden="true">→</span>}
               </button>
             </form>
           </>
@@ -161,13 +208,23 @@ function ForgotPasswordPage() {
                     onKeyDown={(event) => handleOtpKeyDown(index, event)}
                     aria-label={`Digit ${index + 1}`}
                     required
+                    disabled={isLoading}
                   />
                 ))}
               </div>
 
-              <button className="auth-submit" type="submit">
-                Verify Code
-                <span aria-hidden="true">→</span>
+              <button className="auth-submit" type="submit" disabled={isLoading}>
+                {isLoading ? 'Verifying...' : 'Verify Code'}
+                {!isLoading && <span aria-hidden="true">→</span>}
+              </button>
+
+              <button
+                className="auth-link-btn"
+                type="button"
+                onClick={handleResendCode}
+                disabled={isLoading}
+              >
+                Resend code
               </button>
 
               <button
@@ -177,6 +234,7 @@ function ForgotPasswordPage() {
                   setFormError('');
                   setStep('request');
                 }}
+                disabled={isLoading}
               >
                 Change phone number
               </button>
@@ -201,11 +259,12 @@ function ForgotPasswordPage() {
                 <input
                   id="new-password"
                   type="password"
-                  placeholder="Create a new password"
+                  placeholder="Create a new password (min. 8 characters)"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="new-password"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
@@ -223,12 +282,13 @@ function ForgotPasswordPage() {
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   autoComplete="new-password"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
-              <button className="auth-submit" type="submit">
-                Update Password
-                <span aria-hidden="true">→</span>
+              <button className="auth-submit" type="submit" disabled={isLoading}>
+                {isLoading ? 'Updating Password...' : 'Update Password'}
+                {!isLoading && <span aria-hidden="true">→</span>}
               </button>
             </form>
           </>

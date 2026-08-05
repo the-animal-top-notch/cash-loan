@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthShell, { SIGNUP_INFO } from '../components/AuthShell';
+import * as authApi from '../api/auth';
+import { getApiErrorMessage, saveAuth } from '../services/authStorage';
 
 const OTP_LENGTH = 6;
 
@@ -39,6 +41,7 @@ function SignupPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [formError, setFormError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const availableTowns = region ? REGION_TOWNS[region] : [];
 
@@ -57,16 +60,26 @@ function SignupPage() {
     }
   }, [step]);
 
-  const handleSendCode = (event) => {
+  const handleSendCode = async (event) => {
     event.preventDefault();
+
     if (!phone.trim()) {
       setFormError('Please enter your phone number.');
       return;
     }
 
     setFormError('');
-    setOtp(Array(OTP_LENGTH).fill(''));
-    setStep('otp');
+    setIsLoading(true);
+
+    try {
+      await authApi.sendOtp(phone, 'registration');
+      setOtp(Array(OTP_LENGTH).fill(''));
+      setStep('otp');
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to send verification code.'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleOtpChange = (index, value) => {
@@ -86,7 +99,7 @@ function SignupPage() {
     }
   };
 
-  const handleVerifyOtp = (event) => {
+  const handleVerifyOtp = async (event) => {
     event.preventDefault();
     const code = otp.join('');
 
@@ -96,10 +109,19 @@ function SignupPage() {
     }
 
     setFormError('');
-    setStep('details');
+    setIsLoading(true);
+
+    try {
+      await authApi.verifyOtp(phone, code, 'registration');
+      setStep('details');
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Invalid or expired verification code.'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleRegister = (event) => {
+  const handleRegister = async (event) => {
     event.preventDefault();
 
     if (Number(age) < 18) {
@@ -117,8 +139,8 @@ function SignupPage() {
       return;
     }
 
-    if (password.length < 6) {
-      setFormError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setFormError('Password must be at least 8 characters.');
       return;
     }
 
@@ -128,7 +150,43 @@ function SignupPage() {
     }
 
     setFormError('');
-    navigate('/login');
+    setIsLoading(true);
+
+    try {
+      const response = await authApi.register({
+        phone,
+        password,
+        otp: otp.join(''),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        username: username.trim(),
+        age: Number(age),
+        region,
+        town,
+      });
+
+      saveAuth(response.data.token, response.data.user, response.data.refreshToken);
+      navigate('/dashboard', { replace: true });
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to create your account.'));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setFormError('');
+    setIsLoading(true);
+
+    try {
+      await authApi.sendOtp(phone, 'registration');
+      setOtp(Array(OTP_LENGTH).fill(''));
+      otpRefs.current[0]?.focus();
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to resend verification code.'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -166,17 +224,18 @@ function SignupPage() {
                 <input
                   id="phone"
                   type="tel"
-                  placeholder="+264 81 000 0000"
+                  placeholder="0812081591 or 264812081591"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   autoComplete="tel"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
-              <button className="auth-submit" type="submit">
-                Send Code
-                <span aria-hidden="true">→</span>
+              <button className="auth-submit" type="submit" disabled={isLoading}>
+                {isLoading ? 'Sending Code...' : 'Send Code'}
+                {!isLoading && <span aria-hidden="true">→</span>}
               </button>
             </form>
 
@@ -220,13 +279,23 @@ function SignupPage() {
                     onKeyDown={(event) => handleOtpKeyDown(index, event)}
                     aria-label={`Digit ${index + 1}`}
                     required
+                    disabled={isLoading}
                   />
                 ))}
               </div>
 
-              <button className="auth-submit" type="submit">
-                Verify Code
-                <span aria-hidden="true">→</span>
+              <button className="auth-submit" type="submit" disabled={isLoading}>
+                {isLoading ? 'Verifying...' : 'Verify Code'}
+                {!isLoading && <span aria-hidden="true">→</span>}
+              </button>
+
+              <button
+                className="auth-link-btn"
+                type="button"
+                onClick={handleResendCode}
+                disabled={isLoading}
+              >
+                Resend code
               </button>
 
               <button
@@ -236,6 +305,7 @@ function SignupPage() {
                   setFormError('');
                   setStep('phone');
                 }}
+                disabled={isLoading}
               >
                 Change phone number
               </button>
@@ -261,6 +331,7 @@ function SignupPage() {
                   onChange={(event) => setFirstName(event.target.value)}
                   autoComplete="given-name"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
@@ -274,6 +345,7 @@ function SignupPage() {
                   onChange={(event) => setLastName(event.target.value)}
                   autoComplete="family-name"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
@@ -303,6 +375,7 @@ function SignupPage() {
                   value={age}
                   onChange={(event) => setAge(event.target.value)}
                   required
+                  disabled={isLoading}
                 />
               </div>
 
@@ -313,6 +386,7 @@ function SignupPage() {
                   value={region}
                   onChange={handleRegionChange}
                   required
+                  disabled={isLoading}
                 >
                   <option value="">Select your region</option>
                   {NAMIBIAN_REGIONS.map((item) => (
@@ -330,7 +404,7 @@ function SignupPage() {
                   value={town}
                   onChange={(event) => setTown(event.target.value)}
                   required
-                  disabled={!region}
+                  disabled={!region || isLoading}
                 >
                   <option value="">
                     {region ? 'Select your town' : 'Select a region first'}
@@ -357,6 +431,7 @@ function SignupPage() {
                   onChange={(event) => setUsername(event.target.value)}
                   autoComplete="username"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
@@ -369,11 +444,12 @@ function SignupPage() {
                 <input
                   id="signup-password"
                   type="password"
-                  placeholder="Create a password"
+                  placeholder="Create a password (min. 8 characters)"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="new-password"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
@@ -391,12 +467,13 @@ function SignupPage() {
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   autoComplete="new-password"
                   required
+                  disabled={isLoading}
                 />
               </div>
 
-              <button className="auth-submit" type="submit">
-                Create Account
-                <span aria-hidden="true">→</span>
+              <button className="auth-submit" type="submit" disabled={isLoading}>
+                {isLoading ? 'Creating Account...' : 'Create Account'}
+                {!isLoading && <span aria-hidden="true">→</span>}
               </button>
             </form>
           </>

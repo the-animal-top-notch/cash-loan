@@ -1,24 +1,30 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthShell, { LOGIN_INFO } from '../components/AuthShell';
+import * as authApi from '../api/auth';
+import { getApiErrorMessage, saveAuth } from '../services/authStorage';
 
 function LoginPage() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setFormError('');
+    setIsLoading(true);
 
-    const displayName = username.trim() || 'Alex Rivera';
-
-    navigate('/dashboard', {
-      state: {
-        userName: displayName.includes(' ')
-          ? displayName
-          : `${displayName.charAt(0).toUpperCase()}${displayName.slice(1)} Rivera`,
-      },
-    });
+    try {
+      const response = await authApi.login(phone, password);
+      saveAuth(response.data.token, response.data.user, response.data.refreshToken);
+      navigate('/dashboard', { replace: true });
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to sign in. Check your phone number and password.'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -34,23 +40,26 @@ function LoginPage() {
         </div>
 
         <h2>Welcome back</h2>
-        <p className="auth-card-sub">Sign in with your username and password to continue your application.</p>
+        <p className="auth-card-sub">Sign in with your phone number and password to continue your application.</p>
+
+        {formError && <p className="auth-error">{formError}</p>}
 
         <form className="auth-form" onSubmit={handleSubmit}>
-          <label htmlFor="username">Username</label>
+          <label htmlFor="phone">Phone Number</label>
           <div className="auth-input-wrap">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" fill="none" stroke="currentColor" strokeWidth="2" />
+              <rect x="7" y="3" width="10" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+              <circle cx="12" cy="17" r="1" fill="currentColor" />
             </svg>
             <input
-              id="username"
-              type="text"
-              placeholder="Enter your username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
+              id="phone"
+              type="tel"
+              placeholder="081 000 0000"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              autoComplete="tel"
               required
+              disabled={isLoading}
             />
           </div>
 
@@ -68,6 +77,7 @@ function LoginPage() {
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
               required
+              disabled={isLoading}
             />
           </div>
 
@@ -77,9 +87,9 @@ function LoginPage() {
             </Link>
           </div>
 
-          <button className="auth-submit" type="submit">
-            Sign In
-            <span aria-hidden="true">→</span>
+          <button className="auth-submit" type="submit" disabled={isLoading}>
+            {isLoading ? 'Signing In...' : 'Sign In'}
+            {!isLoading && <span aria-hidden="true">→</span>}
           </button>
         </form>
 

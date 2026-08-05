@@ -675,6 +675,7 @@ img {
 
 .footer-bottom {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
@@ -682,6 +683,22 @@ img {
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.88rem;
+}
+
+.footer-credit {
+  flex: 1 1 100%;
+  margin: 0;
+  text-align: center;
+}
+
+.footer-credit a {
+  color: var(--orange);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-credit a:hover {
+  text-decoration: underline;
 }
 
 .compliant-badge {

@@ -1,0 +1,158 @@
+.info-page .info-main,
+.info-page .footer {
+  position: relative;
+  z-index: 1;
+  width: var(--container);
+  margin: 0 auto;
+}
+
+.info-nav .nav-links a.is-active,
+.info-nav .nav-links a:hover {
+  color: var(--orange);
+}
+
+.info-main {
+  padding: 1rem 0 2rem;
+}
+
+.info-hero {
+  max-width: 42rem;
+  margin-bottom: 2rem;
+}
+
+.info-hero h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #4a3f35;
+}
+
+.info-hero p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.info-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.info-section {
+  padding: 1.5rem 1.75rem;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+}
+
+.info-section h2 {
+  margin: 0 0 0.85rem;
+  font-size: 1.15rem;
+  color: #4a3f35;
+}
+
+.info-section p {
+  margin: 0 0 0.85rem;
+  color: #4a3f35;
+  line-height: 1.7;
+}
+
+.info-section p:last-child {
+  margin-bottom: 0;
+}
+
+.info-section ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: #4a3f35;
+  line-height: 1.7;
+}
+
+.info-section li + li {
+  margin-top: 0.45rem;
+}
+
+.info-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.info-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.info-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #4a3f35;
+}
+
+.info-form input,
+.info-form select,
+.info-form textarea {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--black);
+}
+
+.info-form input:focus,
+.info-form select:focus,
+.info-form textarea:focus {
+  outline: 2px solid rgba(245, 130, 32, 0.25);
+  border-color: var(--orange);
+}
+
+.info-form textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.info-form .btn-primary {
+  justify-self: start;
+  padding: 0.85rem 1.25rem;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ff9a3c 0%, var(--orange) 55%, var(--orange-deep) 100%);
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.info-form-message {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  line-height: 1.6;
+}
+
+.info-form-message--success {
+  background: #e8f8ef;
+  color: #1d8a4c;
+  font-weight: 600;
+}
+
+.info-form-message--error {
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .info-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .info-section {
+    padding: 1.15rem 1.2rem;
+  }
+}
