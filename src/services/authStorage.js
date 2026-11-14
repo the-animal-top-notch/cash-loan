@@ -48,10 +48,6 @@ export function getDisplayName(user) {
     return fullName;
   }
 
-  if (user.username) {
-    return user.username;
-  }
-
   return user.phone || 'User';
 }
 

@@ -108,7 +108,44 @@ export function updateAdminLendingPool(token, availableToLoan) {
   });
 }
 
-export function updateApplicationStatus(token, id, status, reason = '', deductionDates = null) {
+export function getAdminLoanFees(token) {
+  return apiRequest('/api/admin/loan-fees', { token });
+}
+
+export function updateAdminLoanFees(token, namfisaFeePercent) {
+  return apiRequest('/api/admin/loan-fees', {
+    method: 'PATCH',
+    token,
+    body: { namfisaFeePercent },
+  });
+}
+
+export function updateApplicationStatus(
+  token,
+  id,
+  status,
+  reason = '',
+  deductionDates = null,
+  proofOfPaymentFile = null
+) {
+  if (proofOfPaymentFile) {
+    const formData = new FormData();
+    formData.append('status', status);
+    formData.append('reason', reason || '');
+
+    if (deductionDates) {
+      formData.append('deductionDates', JSON.stringify(deductionDates));
+    }
+
+    formData.append('proofOfPayment', proofOfPaymentFile);
+
+    return apiRequest(`/api/admin/applications/${id}/status`, {
+      method: 'PATCH',
+      token,
+      body: formData,
+    });
+  }
+
   const body = { status, reason };
 
   if (deductionDates) {
@@ -245,6 +282,28 @@ export function getAdminIssues(token, { search = '', page = 1, limit = 20, statu
 
 export function updateAdminIssue(token, id, { status, adminComment }) {
   return apiRequest(`/api/admin/issues/${id}`, {
+    method: 'PATCH',
+    token,
+    body: { status, adminComment },
+  });
+}
+
+export function getAdminSuggestions(token, { search = '', page = 1, limit = 20, status = '' } = {}) {
+  const params = new URLSearchParams({
+    search,
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (status) {
+    params.set('status', status);
+  }
+
+  return apiRequest(`/api/admin/suggestions?${params}`, { token });
+}
+
+export function updateAdminSuggestion(token, id, { status, adminComment }) {
+  return apiRequest(`/api/admin/suggestions/${id}`, {
     method: 'PATCH',
     token,
     body: { status, adminComment },

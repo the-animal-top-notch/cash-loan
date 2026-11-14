@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import logo from '../assets/instant path.png';
 import heroImage from '../assets/money.png';
 import SiteFooter from '../components/SiteFooter';
+import { getLoanFees } from '../api/public';
 import '../App.css';
 
 const INTEREST_RATE = 0.3;
-const NAMFISA_FEE_RATE = 0.01;
+const DEFAULT_NAMFISA_FEE_RATE = 0.01;
 
 const formatCurrency = (value, digits = 2) =>
   `N$ ${value.toLocaleString('en-NA', {
@@ -36,15 +37,46 @@ function LandingPage() {
   const [loanAmount, setLoanAmount] = useState(5000);
   const [months, setMonths] = useState(3);
   const [activeTestimonial, setActiveTestimonial] = useState(1);
+  const [namfisaFeeRate, setNamfisaFeeRate] = useState(DEFAULT_NAMFISA_FEE_RATE);
+  const [namfisaFeePercent, setNamfisaFeePercent] = useState(1);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadLoanFees() {
+      try {
+        const response = await getLoanFees();
+        const rate = Number(response?.data?.namfisaFeeRate);
+        const percent = Number(response?.data?.namfisaFeePercent);
+
+        if (cancelled || !Number.isFinite(rate) || rate < 0) {
+          return;
+        }
+
+        setNamfisaFeeRate(rate);
+        setNamfisaFeePercent(
+          Number.isFinite(percent) ? percent : Math.round(rate * 10000) / 100
+        );
+      } catch {
+        // Keep the last known / default fee if the public settings API is unavailable.
+      }
+    }
+
+    loadLoanFees();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const summary = useMemo(() => {
     const interest = loanAmount * INTEREST_RATE;
-    const namfisaFee = loanAmount * NAMFISA_FEE_RATE;
+    const namfisaFee = loanAmount * namfisaFeeRate;
     const totalRepayable = loanAmount + interest + namfisaFee;
     const monthly = totalRepayable / months;
 
     return { interest, namfisaFee, totalRepayable, monthly };
-  }, [loanAmount, months]);
+  }, [loanAmount, months, namfisaFeeRate]);
 
   const shiftTestimonials = (direction) => {
     setActiveTestimonial((current) => {
@@ -160,8 +192,8 @@ function LandingPage() {
           <div className="section-intro">
             <h2>Plan Your Path</h2>
             <p>
-              Calculate your repayment instantly. Fixed 30% interest rate and a 1%
-              NAMFISA fee.
+              Calculate your repayment instantly. First-time applicants pay 25% interest;
+              returning applicants pay 30%, plus a {namfisaFeePercent}% NAMFISA fee.
             </p>
           </div>
 
@@ -233,7 +265,7 @@ function LandingPage() {
                   <strong>{formatCurrency(summary.interest)}</strong>
                 </div>
                 <div className="summary-row">
-                  <span>NAMFISA Fee (1%)</span>
+                  <span>NAMFISA Fee ({namfisaFeePercent}%)</span>
                   <strong>{formatCurrency(summary.namfisaFee)}</strong>
                 </div>
               </div>

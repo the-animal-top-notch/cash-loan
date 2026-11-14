@@ -2,28 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthShell, { SIGNUP_INFO } from '../components/AuthShell';
 import * as authApi from '../api/auth';
+import { NAMIBIAN_REGIONS, REGION_TOWNS } from '../content/regions';
 import { getApiErrorMessage, saveAuth } from '../services/authStorage';
 
 const OTP_LENGTH = 6;
-
-const REGION_TOWNS = {
-  Erongo: ['Swakopmund', 'Walvis Bay', 'Omaruru', 'Karibib', 'Usakos', 'Henties Bay', 'Arandis'],
-  Hardap: ['Mariental', 'Rehoboth', 'Aranos', 'Gibeon', 'Maltahöhe'],
-  Karas: ['Keetmanshoop', 'Lüderitz', 'Oranjemund', 'Bethanie', 'Aus'],
-  'Kavango East': ['Rundu', 'Divundu', 'Ndiyona'],
-  'Kavango West': ['Nkurenkuru', 'Ruacana'],
-  Khomas: ['Windhoek', 'Okahandja'],
-  Kunene: ['Opuwo', 'Outjo', 'Khorixas', 'Kamanjab'],
-  Ohangwena: ['Eenhana', 'Oshikango', 'Helao Nafidi'],
-  Omaheke: ['Gobabis', 'Leonardville', 'Otjinene'],
-  Omusati: ['Outapi', 'Oshikuku', 'Okahao'],
-  Oshana: ['Oshakati', 'Ongwediva', 'Ondangwa'],
-  Oshikoto: ['Tsumeb', 'Omuthiya', 'Oniipa'],
-  Otjozondjupa: ['Otjiwarongo', 'Grootfontein', 'Okahandja', 'Otavi'],
-  Zambezi: ['Katima Mulilo', 'Kongola', 'Bukalo'],
-};
-
-const NAMIBIAN_REGIONS = Object.keys(REGION_TOWNS);
 
 function SignupPage() {
   const navigate = useNavigate();
@@ -37,7 +19,6 @@ function SignupPage() {
   const [age, setAge] = useState('');
   const [region, setRegion] = useState('');
   const [town, setTown] = useState('');
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [formError, setFormError] = useState('');
@@ -159,7 +140,6 @@ function SignupPage() {
         otp: otp.join(''),
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        username: username.trim(),
         age: Number(age),
         region,
         town,
@@ -224,7 +204,7 @@ function SignupPage() {
                 <input
                   id="phone"
                   type="tel"
-                  placeholder="0812081591 or 264812081591"
+                  placeholder="081 ### ### or 085 ### ####"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   autoComplete="tel"
@@ -415,24 +395,6 @@ function SignupPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <label htmlFor="signup-username">Username</label>
-              <div className="auth-input-wrap">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
-                  <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" fill="none" stroke="currentColor" strokeWidth="2" />
-                </svg>
-                <input
-                  id="signup-username"
-                  type="text"
-                  placeholder="Choose a username"
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  autoComplete="username"
-                  required
-                  disabled={isLoading}
-                />
               </div>
 
               <label htmlFor="signup-password">Password</label>

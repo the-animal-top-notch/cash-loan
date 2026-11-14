@@ -1,14 +1,87 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import * as dashboardApi from '../api/dashboard';
-import { API_BASE } from '../api/client';
-import { clearAuth, getApiErrorMessage, getAuth } from '../services/authStorage';
+import { createSecureFileObjectUrl } from '../api/files';
+import SecureMedia from '../components/SecureMedia';
+import { normalizePhone } from '../api/auth';
+import { NAMIBIAN_REGIONS, REGION_TOWNS } from '../content/regions';
+import {
+  clearAuth,
+  getApiErrorMessage,
+  getAuth,
+  getDisplayName,
+  saveAuth,
+} from '../services/authStorage';
 import logo from '../assets/instant path.png';
 import DashboardCharts from '../components/DashboardCharts';
+import 'sweetalert2/dist/sweetalert2.min.css';
 import '../Dashboard.css';
 
-const INTEREST_RATE = 0.3;
-const NAMFISA_FEE_RATE = 0.01;
+const SWAL_CONFIRM = {
+  confirmButtonColor: '#f58220',
+  cancelButtonColor: '#6b7280',
+};
+
+const confirmAction = ({
+  title,
+  text,
+  confirmButtonText = 'Yes, continue',
+  icon = 'question',
+  confirmButtonColor = SWAL_CONFIRM.confirmButtonColor,
+}) =>
+  Swal.fire({
+    title,
+    text,
+    icon,
+    showCancelButton: true,
+    confirmButtonText,
+    cancelButtonText: 'Cancel',
+    confirmButtonColor,
+    cancelButtonColor: SWAL_CONFIRM.cancelButtonColor,
+  });
+
+const showSuccess = (title, text) =>
+  Swal.fire({
+    title,
+    text,
+    icon: 'success',
+    confirmButtonColor: SWAL_CONFIRM.confirmButtonColor,
+  });
+
+const showError = (title, text) =>
+  Swal.fire({
+    title,
+    text,
+    icon: 'error',
+    confirmButtonColor: SWAL_CONFIRM.confirmButtonColor,
+  });
+
+const showInfo = (title, text) =>
+  Swal.fire({
+    title,
+    text,
+    icon: 'info',
+    confirmButtonColor: SWAL_CONFIRM.confirmButtonColor,
+  });
+
+const EMPTY_PROFILE_FORM = {
+  firstName: '',
+  lastName: '',
+  phone: '',
+  age: '',
+  region: '',
+  town: '',
+};
+
+const EMPTY_PASSWORD_FORM = {
+  currentPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+};
+
+const DEFAULT_INTEREST_RATE = 0.3;
+const DEFAULT_NAMFISA_FEE_RATE = 0.01;
 
 const DEFAULT_STATS = [
   { label: 'Pre-approved Limit', value: 'N$ 5,000', note: 'Available to borrow today' },
@@ -35,20 +108,12 @@ const APPLY_DOCUMENT_FIELDS = [
   { key: 'certifiedId', label: 'Certified ID', description: 'Certified copy (PDF)', icon: '🪪' },
   { key: 'bankStatement', label: 'Bank Statement', description: 'Last 3 months (PDF)', icon: '🏦' },
   { key: 'payslip', label: 'Latest Payslip', description: 'Proof of income (PDF)', icon: '📄' },
-  {
-    key: 'emergencyDoc',
-    label: 'Emergency Support Doc',
-    description: 'Supporting document (PDF)',
-    icon: '📎',
-    emergencyOnly: true,
-  },
 ];
 
 const EMPTY_APPLY_DOCUMENTS = {
   certifiedId: null,
   bankStatement: null,
   payslip: null,
-  emergencyDoc: null,
 };
 
 const formatFileSize = (bytes) => {
@@ -65,6 +130,36 @@ const formatFileSize = (bytes) => {
   }
 
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const revokePreviewUrl = (previewUrl) => {
+  if (previewUrl && previewUrl.startsWith('blob:')) {
+    URL.revokeObjectURL(previewUrl);
+  }
+};
+
+const loadExistingApplyDocument = async (existing, fallbackLabel) => {
+  const assetPath = existing?.path || existing?.data || '';
+
+  if (!assetPath) {
+    return null;
+  }
+
+  try {
+    const previewUrl = await createSecureFileObjectUrl(assetPath);
+    const response = await fetch(previewUrl);
+    const blob = await response.blob();
+
+    return {
+      name: existing.name || fallbackLabel,
+      size: blob.size,
+      previewUrl,
+      file: null,
+      existing: true,
+    };
+  } catch {
+    return null;
+  }
 };
 
 const MAX_UPLOAD_FILE_MB = 5;
@@ -175,15 +270,33 @@ function DashboardPage({ userName = 'User' }) {
   const token = auth?.token;
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [displayName, setDisplayName] = useState(userName);
+  const [profileForm, setProfileForm] = useState(EMPTY_PROFILE_FORM);
+  const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
+  const [changePasswordEnabled, setChangePasswordEnabled] = useState(false);
+  const [profileMessage, setProfileMessage] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
   const [loanAmount, setLoanAmount] = useState('');
   const [repaymentTerm, setRepaymentTerm] = useState('3');
-  const [emergencyNote, setEmergencyNote] = useState('');
-  const [isEmergency, setIsEmergency] = useState(false);
+  const [editingApplicationId, setEditingApplicationId] = useState(null);
+  const [isDeletingApplicationId, setIsDeletingApplicationId] = useState(null);
   const [nominees, setNominees] = useState([]);
+  const [nominationQuota, setNominationQuota] = useState({
+    yearLimit: 2,
+    yearCount: 0,
+    remaining: 2,
+    year: new Date().getFullYear(),
+  });
   const [showNominateForm, setShowNominateForm] = useState(false);
+  const [editingNominationId, setEditingNominationId] = useState(null);
   const [nomineeName, setNomineeName] = useState('');
+  const [nomineeRegion, setNomineeRegion] = useState('');
   const [nomineeTown, setNomineeTown] = useState('');
+  const [nomineeContactPerson, setNomineeContactPerson] = useState('');
+  const [nomineeContactPhone, setNomineeContactPhone] = useState('');
   const [nomineeReason, setNomineeReason] = useState('');
   const [communityMessage, setCommunityMessage] = useState('');
   const [issues, setIssues] = useState([]);
@@ -193,6 +306,10 @@ function DashboardPage({ userName = 'User' }) {
   const [issueImagePreview, setIssueImagePreview] = useState('');
   const [issueImageName, setIssueImageName] = useState('');
   const [issueMessage, setIssueMessage] = useState('');
+  const [suggestionText, setSuggestionText] = useState('');
+  const [suggestionMessage, setSuggestionMessage] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [isSubmittingSuggestion, setIsSubmittingSuggestion] = useState(false);
   const [applyMessage, setApplyMessage] = useState('');
   const [applyError, setApplyError] = useState('');
   const [applications, setApplications] = useState([]);
@@ -202,21 +319,31 @@ function DashboardPage({ userName = 'User' }) {
   const [applyDocuments, setApplyDocuments] = useState(EMPTY_APPLY_DOCUMENTS);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isSubmittingApply, setIsSubmittingApply] = useState(false);
+  const [isLoadingEditDocuments, setIsLoadingEditDocuments] = useState(false);
   const [isSubmittingNomination, setIsSubmittingNomination] = useState(false);
   const [isSubmittingIssue, setIsSubmittingIssue] = useState(false);
 
-  const firstName = userName.split(' ')[0];
+  const firstName = displayName.split(' ')[0];
+  const profileTowns = profileForm.region ? REGION_TOWNS[profileForm.region] || [] : [];
+  const nomineeTowns = nomineeRegion ? REGION_TOWNS[nomineeRegion] || [] : [];
   const months = Number(repaymentTerm);
   const principal = Number(loanAmount) || 0;
 
+  const interestRate = dashboardData?.interestRate ?? DEFAULT_INTEREST_RATE;
+  const namfisaFeeRate = dashboardData?.namfisaFeeRate ?? DEFAULT_NAMFISA_FEE_RATE;
+  const interestPercent = dashboardData?.interestPercent
+    ?? Math.round(interestRate * 100);
+  const namfisaFeePercent = dashboardData?.namfisaFeePercent
+    ?? Math.round(namfisaFeeRate * 10000) / 100;
+
   const summary = useMemo(() => {
-    const interest = principal * INTEREST_RATE;
-    const namfisaFee = principal * NAMFISA_FEE_RATE;
+    const interest = principal * interestRate;
+    const namfisaFee = principal * namfisaFeeRate;
     const totalRepayable = principal + interest + namfisaFee;
     const monthly = months > 0 ? totalRepayable / months : 0;
 
     return { interest, namfisaFee, totalRepayable, monthly };
-  }, [principal, months]);
+  }, [principal, months, interestRate, namfisaFeeRate]);
 
   const stats = dashboardData?.stats || DEFAULT_STATS;
   const preApprovedLimit = dashboardData?.preApprovedLimit || 5000;
@@ -236,17 +363,26 @@ function DashboardPage({ userName = 'User' }) {
     setDashboardError('');
 
     try {
-      const [dashboardRes, nominationsRes, issuesRes, applicationsRes] = await Promise.all([
-        dashboardApi.getDashboard(token),
-        dashboardApi.getNominations(token),
-        dashboardApi.getIssues(token),
-        dashboardApi.getApplications(token),
-      ]);
+      const [dashboardRes, nominationsRes, issuesRes, applicationsRes, suggestionsRes] =
+        await Promise.all([
+          dashboardApi.getDashboard(token),
+          dashboardApi.getNominations(token),
+          dashboardApi.getIssues(token),
+          dashboardApi.getApplications(token),
+          dashboardApi.getSuggestions(token),
+        ]);
 
       setDashboardData(dashboardRes.data);
-      setNominees(nominationsRes.data);
+      setNominees(nominationsRes.data?.nominations || []);
+      setNominationQuota({
+        yearLimit: nominationsRes.data?.yearLimit ?? 2,
+        yearCount: nominationsRes.data?.yearCount ?? 0,
+        remaining: nominationsRes.data?.remaining ?? 2,
+        year: nominationsRes.data?.year ?? new Date().getFullYear(),
+      });
       setIssues(issuesRes.data);
       setApplications(applicationsRes.data || []);
+      setSuggestions(suggestionsRes.data || []);
     } catch (error) {
       if (error.status === 401) {
         clearAuth();
@@ -266,9 +402,7 @@ function DashboardPage({ userName = 'User' }) {
   const resetApplyDocuments = useCallback(() => {
     setApplyDocuments((current) => {
       Object.values(current).forEach((doc) => {
-        if (doc?.previewUrl) {
-          URL.revokeObjectURL(doc.previewUrl);
-        }
+        revokePreviewUrl(doc?.previewUrl);
       });
 
       return { ...EMPTY_APPLY_DOCUMENTS };
@@ -278,8 +412,7 @@ function DashboardPage({ userName = 'User' }) {
   const resetApplyForm = useCallback(() => {
     setLoanAmount('');
     setRepaymentTerm('3');
-    setEmergencyNote('');
-    setIsEmergency(false);
+    setEditingApplicationId(null);
     setApplyError('');
     setApplyStep(1);
     resetApplyDocuments();
@@ -295,14 +428,55 @@ function DashboardPage({ userName = 'User' }) {
     setShowApplyModal(true);
   }, [canApplyForLoan, applyBlockMessage, resetApplyForm]);
 
+  const openEditApplicationModal = useCallback(async (application) => {
+    if (!application?.canUpdate) {
+      setApplyError('Only pending applications can be updated.');
+      return;
+    }
+
+    resetApplyDocuments();
+    setEditingApplicationId(application.id);
+    setLoanAmount(String(application.loanAmount || ''));
+    setRepaymentTerm(String(application.repaymentTermMonths || '3'));
+    setApplyStep(1);
+    setApplyError('');
+    setApplyMessage('');
+    setShowApplyModal(true);
+    setIsLoadingEditDocuments(true);
+
+    try {
+      const nextDocuments = { ...EMPTY_APPLY_DOCUMENTS };
+
+      await Promise.all(
+        APPLY_DOCUMENT_FIELDS.map(async (field) => {
+          const existing = application.documents?.[field.key];
+
+          if (!existing?.path && !existing?.data && !existing?.name) {
+            return;
+          }
+
+          nextDocuments[field.key] = await loadExistingApplyDocument(existing, field.label);
+        })
+      );
+
+      setApplyDocuments(nextDocuments);
+    } catch (error) {
+      setApplyError(getApiErrorMessage(error, 'Unable to load the uploaded documents for editing.'));
+    } finally {
+      setIsLoadingEditDocuments(false);
+    }
+  }, [resetApplyDocuments]);
+
   const closeApplyModal = useCallback(() => {
-    if (isSubmittingApply) {
+    if (isSubmittingApply || isLoadingEditDocuments) {
       return;
     }
 
     setShowApplyModal(false);
     resetApplyForm();
-  }, [isSubmittingApply, resetApplyForm]);
+  }, [isSubmittingApply, isLoadingEditDocuments, resetApplyForm]);
+
+  const applyFormBusy = isSubmittingApply || isLoadingEditDocuments;
 
   useEffect(() => {
     if (!showApplyModal) {
@@ -334,21 +508,12 @@ function DashboardPage({ userName = 'User' }) {
       return false;
     }
 
-    if (isEmergency && !emergencyNote.trim()) {
-      setApplyError('Please describe your emergency.');
-      return false;
-    }
-
     setApplyError('');
     return true;
   };
 
   const validateApplyStep2 = () => {
     const requiredKeys = ['certifiedId', 'bankStatement', 'payslip'];
-
-    if (isEmergency) {
-      requiredKeys.push('emergencyDoc');
-    }
 
     const missingLabels = APPLY_DOCUMENT_FIELDS.filter(
       (field) => requiredKeys.includes(field.key) && !applyDocuments[field.key]
@@ -384,9 +549,7 @@ function DashboardPage({ userName = 'User' }) {
     setApplyError('');
 
     setApplyDocuments((current) => {
-      if (current[docKey]?.previewUrl) {
-        URL.revokeObjectURL(current[docKey].previewUrl);
-      }
+      revokePreviewUrl(current[docKey]?.previewUrl);
 
       return {
         ...current,
@@ -405,9 +568,7 @@ function DashboardPage({ userName = 'User' }) {
     event.stopPropagation();
 
     setApplyDocuments((current) => {
-      if (current[docKey]?.previewUrl) {
-        URL.revokeObjectURL(current[docKey].previewUrl);
-      }
+      revokePreviewUrl(current[docKey]?.previewUrl);
 
       return {
         ...current,
@@ -438,12 +599,7 @@ function DashboardPage({ userName = 'User' }) {
     const formData = new FormData();
     formData.append('loanAmount', String(principal));
     formData.append('repaymentTermMonths', String(months));
-    formData.append('isEmergency', String(isEmergency));
     formData.append('status', status);
-
-    if (emergencyNote.trim()) {
-      formData.append('emergencyNote', emergencyNote.trim());
-    }
 
     APPLY_DOCUMENT_FIELDS.forEach((field) => {
       const doc = applyDocuments[field.key];
@@ -454,6 +610,42 @@ function DashboardPage({ userName = 'User' }) {
     });
 
     return formData;
+  };
+
+  const handleDeleteApplication = async (application) => {
+    if (!application?.canDelete) {
+      await showError('Cannot delete', 'Only pending applications can be deleted.');
+      return;
+    }
+
+    const confirmation = await confirmAction({
+      title: 'Delete loan application?',
+      text: `Delete your pending application for ${application.loanAmountFormatted}? You can submit a new one afterwards.`,
+      confirmButtonText: 'Yes, delete',
+      icon: 'warning',
+      confirmButtonColor: '#c0392b',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setIsDeletingApplicationId(application.id);
+    setApplyError('');
+    setApplyMessage('');
+
+    try {
+      await dashboardApi.deleteApplication(token, application.id);
+      await loadDashboardData();
+      await showSuccess('Application deleted', 'Your pending loan application has been deleted.');
+    } catch (error) {
+      await showError(
+        'Could not delete',
+        getApiErrorMessage(error, 'Unable to delete this application.')
+      );
+    } finally {
+      setIsDeletingApplicationId(null);
+    }
   };
 
   const handleApply = async (event, status = 'submitted') => {
@@ -471,52 +663,209 @@ function DashboardPage({ userName = 'User' }) {
       return;
     }
 
+    const isUpdate = Boolean(editingApplicationId);
+    const isDraft = !isUpdate && status === 'draft';
+
+    const confirmation = await confirmAction(
+      isUpdate
+        ? {
+            title: 'Update loan application?',
+            text: `Save changes to your pending application for ${formatCurrency(principal)} over ${months} month${months === 1 ? '' : 's'}?`,
+            confirmButtonText: 'Yes, update',
+          }
+        : isDraft
+          ? {
+              title: 'Save draft?',
+              text: `Save a draft application for ${formatCurrency(principal)}? You can submit it later.`,
+              confirmButtonText: 'Yes, save draft',
+            }
+          : {
+              title: 'Submit loan application?',
+              text: `Submit an application for ${formatCurrency(principal)} over ${months} month${months === 1 ? '' : 's'}?`,
+              confirmButtonText: 'Yes, submit',
+            }
+    );
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
     setIsSubmittingApply(true);
 
     try {
-      await dashboardApi.applyForLoan(token, buildApplyFormData(status));
+      if (isUpdate) {
+        const response = await dashboardApi.updateApplication(
+          token,
+          editingApplicationId,
+          buildApplyFormData('submitted')
+        );
 
-      setApplyMessage(
-        status === 'draft'
-          ? 'Application draft saved.'
-          : 'Your loan application has been submitted successfully.'
-      );
-      resetApplyForm();
-      setShowApplyModal(false);
-      await loadDashboardData();
+        if (response.updated === false) {
+          await showInfo(
+            'No changes made',
+            response.message ||
+              'No changes were made. Update the amount, term, or documents before saving.'
+          );
+          return;
+        }
+
+        resetApplyForm();
+        setShowApplyModal(false);
+        await loadDashboardData();
+        await showSuccess(
+          'Application updated',
+          response.message || 'Your loan application has been updated successfully.'
+        );
+      } else {
+        await dashboardApi.applyForLoan(token, buildApplyFormData(status));
+        resetApplyForm();
+        setShowApplyModal(false);
+        await loadDashboardData();
+        await showSuccess(
+          isDraft ? 'Draft saved' : 'Application submitted',
+          isDraft
+            ? 'Your application draft has been saved.'
+            : 'Your loan application has been submitted successfully.'
+        );
+      }
     } catch (error) {
-      setApplyError(getApiErrorMessage(error, 'Unable to submit your application.'));
+      await showError(
+        isUpdate ? 'Could not update' : isDraft ? 'Could not save draft' : 'Could not submit',
+        getApiErrorMessage(error, 'Unable to submit your application.')
+      );
     } finally {
       setIsSubmittingApply(false);
     }
   };
 
+  const resetNominationForm = () => {
+    setEditingNominationId(null);
+    setNomineeName('');
+    setNomineeRegion('');
+    setNomineeTown('');
+    setNomineeContactPerson('');
+    setNomineeContactPhone('');
+    setNomineeReason('');
+    setShowNominateForm(false);
+  };
+
+  const openNewNominationForm = () => {
+    if (nominationQuota.remaining <= 0) {
+      setCommunityMessage(
+        `You have used both of your ${nominationQuota.yearLimit} nominations for ${nominationQuota.year}. You can update an existing nomination instead.`
+      );
+      return;
+    }
+
+    setEditingNominationId(null);
+    setNomineeName('');
+    setNomineeRegion('');
+    setNomineeTown('');
+    setNomineeContactPerson('');
+    setNomineeContactPhone('');
+    setNomineeReason('');
+    setShowNominateForm(true);
+    setCommunityMessage('');
+  };
+
+  const openEditNominationForm = (nominee) => {
+    const nominationYear = new Date(nominee.nominatedAt).getFullYear();
+
+    if (nominationYear !== nominationQuota.year) {
+      setCommunityMessage('You can only update nominations from the current year.');
+      return;
+    }
+
+    setEditingNominationId(nominee.id);
+    setNomineeName(nominee.name || '');
+    setNomineeRegion(nominee.region || '');
+    setNomineeTown(nominee.town || '');
+    setNomineeContactPerson(nominee.contactPerson || '');
+    setNomineeContactPhone(nominee.contactPersonPhone || '');
+    setNomineeReason(nominee.reason || '');
+    setShowNominateForm(true);
+    setCommunityMessage('');
+  };
+
   const handleNominate = async (event) => {
     event.preventDefault();
 
-    if (!nomineeName.trim() || !nomineeTown.trim() || !nomineeReason.trim()) {
+    if (
+      !nomineeName.trim() ||
+      !nomineeRegion.trim() ||
+      !nomineeTown.trim() ||
+      !nomineeContactPerson.trim() ||
+      !nomineeContactPhone.trim() ||
+      !nomineeReason.trim()
+    ) {
       setCommunityMessage('Please complete all nomination fields.');
+      return;
+    }
+
+    const isUpdate = Boolean(editingNominationId);
+    const confirmation = await confirmAction(
+      isUpdate
+        ? {
+            title: 'Update nomination?',
+            text: `Save changes to the nomination for ${nomineeName.trim()}?`,
+            confirmButtonText: 'Yes, update',
+          }
+        : {
+            title: 'Submit nomination?',
+            text: `Nominate ${nomineeName.trim()} for Instant Path Helping Hand?`,
+            confirmButtonText: 'Yes, submit',
+          }
+    );
+
+    if (!confirmation.isConfirmed) {
       return;
     }
 
     setIsSubmittingNomination(true);
     setCommunityMessage('');
 
-    try {
-      const response = await dashboardApi.submitNomination(token, {
-        nomineeName: nomineeName.trim(),
-        nomineeTown: nomineeTown.trim(),
-        reason: nomineeReason.trim(),
-      });
+    const payload = {
+      nomineeName: nomineeName.trim(),
+      nomineeRegion: nomineeRegion.trim(),
+      nomineeTown: nomineeTown.trim(),
+      contactPerson: nomineeContactPerson.trim(),
+      contactPersonPhone: nomineeContactPhone.trim(),
+      reason: nomineeReason.trim(),
+    };
 
-      setNominees((current) => [response.data, ...current]);
-      setNomineeName('');
-      setNomineeTown('');
-      setNomineeReason('');
-      setShowNominateForm(false);
-      setCommunityMessage(`${response.data.name} has been added to your nominations.`);
+    try {
+      if (isUpdate) {
+        const response = await dashboardApi.updateNomination(token, editingNominationId, payload);
+        setNominees((current) =>
+          current.map((item) => (item.id === editingNominationId ? response.data : item))
+        );
+        resetNominationForm();
+        await showSuccess('Nomination updated', `${response.data.name} has been updated.`);
+      } else {
+        const response = await dashboardApi.submitNomination(token, payload);
+        setNominees((current) => [response.data, ...current]);
+        setNominationQuota((current) => {
+          const yearCount = current.yearCount + 1;
+          return {
+            ...current,
+            yearCount,
+            remaining: Math.max(0, current.yearLimit - yearCount),
+          };
+        });
+        resetNominationForm();
+        await showSuccess(
+          'Nomination submitted',
+          `${response.data.name} has been added to your nominations.`
+        );
+      }
     } catch (error) {
-      setCommunityMessage(getApiErrorMessage(error, 'Unable to submit nomination.'));
+      await showError(
+        isUpdate ? 'Could not update nomination' : 'Could not submit nomination',
+        getApiErrorMessage(
+          error,
+          isUpdate ? 'Unable to update nomination.' : 'Unable to submit nomination.'
+        )
+      );
     } finally {
       setIsSubmittingNomination(false);
     }
@@ -593,6 +942,183 @@ function DashboardPage({ userName = 'User' }) {
     }
   };
 
+  const loadProfile = useCallback(async () => {
+    if (!token) {
+      return;
+    }
+
+    setIsLoadingProfile(true);
+    setProfileError('');
+
+    try {
+      const response = await dashboardApi.getProfile(token);
+      const profile = response.data;
+
+      setProfileForm({
+        firstName: profile.firstName || '',
+        lastName: profile.lastName || '',
+        phone: profile.phone || '',
+        age: profile.age ? String(profile.age) : '',
+        region: profile.region || '',
+        town: profile.town || '',
+      });
+      setPasswordForm(EMPTY_PASSWORD_FORM);
+      setChangePasswordEnabled(false);
+      setDisplayName(getDisplayName(profile));
+    } catch (error) {
+      if (error.status === 401) {
+        clearAuth();
+        navigate('/login', { replace: true });
+        return;
+      }
+
+      setProfileError(getApiErrorMessage(error, 'Unable to load your profile.'));
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  }, [token, navigate]);
+
+  useEffect(() => {
+    if (activeTab === 'profile') {
+      loadProfile();
+    }
+  }, [activeTab, loadProfile]);
+
+  const handleProfileFieldChange = (field, value) => {
+    setProfileForm((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === 'region' ? { town: '' } : {}),
+    }));
+    setProfileError('');
+    setProfileMessage('');
+  };
+
+  const handlePasswordFieldChange = (field, value) => {
+    setPasswordForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+    setProfileError('');
+    setProfileMessage('');
+  };
+
+  const handleChangePasswordToggle = (enabled) => {
+    setChangePasswordEnabled(enabled);
+    setPasswordForm(EMPTY_PASSWORD_FORM);
+    setProfileError('');
+    setProfileMessage('');
+  };
+
+  const handleProfileSubmit = async (event) => {
+    event.preventDefault();
+
+    if (!profileForm.firstName.trim() || !profileForm.lastName.trim()) {
+      setProfileError('First name and last name are required.');
+      return;
+    }
+
+    if (!profileForm.phone.trim()) {
+      setProfileError('Phone number is required.');
+      return;
+    }
+
+    if (Number(profileForm.age) < 18) {
+      setProfileError('You must be at least 18 years old.');
+      return;
+    }
+
+    if (!profileForm.region || !profileForm.town) {
+      setProfileError('Please select your region and town.');
+      return;
+    }
+
+    if (changePasswordEnabled) {
+      if (!passwordForm.currentPassword) {
+        setProfileError('Current password is required.');
+        return;
+      }
+
+      if (passwordForm.newPassword.length < 8) {
+        setProfileError('New password must be at least 8 characters.');
+        return;
+      }
+
+      if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+        setProfileError('New passwords do not match.');
+        return;
+      }
+    }
+
+    setIsSavingProfile(true);
+    setProfileError('');
+    setProfileMessage('');
+
+    try {
+      const response = await dashboardApi.updateProfile(token, {
+        firstName: profileForm.firstName.trim(),
+        lastName: profileForm.lastName.trim(),
+        phone: normalizePhone(profileForm.phone),
+        age: Number(profileForm.age),
+        region: profileForm.region,
+        town: profileForm.town,
+      });
+
+      if (changePasswordEnabled) {
+        await dashboardApi.changePassword(token, {
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+          confirmPassword: passwordForm.confirmPassword,
+        });
+      }
+
+      const currentAuth = getAuth();
+      saveAuth(currentAuth.token, response.data, currentAuth.refreshToken);
+      setDisplayName(getDisplayName(response.data));
+      setProfileForm((current) => ({
+        ...current,
+        phone: response.data.phone || '',
+      }));
+      setPasswordForm(EMPTY_PASSWORD_FORM);
+      setChangePasswordEnabled(false);
+      setProfileMessage(
+        changePasswordEnabled
+          ? 'Your details and password have been updated.'
+          : 'Your details have been updated.'
+      );
+    } catch (error) {
+      setProfileError(getApiErrorMessage(error, 'Unable to update your profile.'));
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleSuggestionSubmit = async (event) => {
+    event.preventDefault();
+
+    if (suggestionText.trim().length < 10) {
+      setSuggestionMessage('Please enter a suggestion with at least 10 characters.');
+      return;
+    }
+
+    setIsSubmittingSuggestion(true);
+    setSuggestionMessage('');
+
+    try {
+      const response = await dashboardApi.submitSuggestion(token, {
+        suggestion: suggestionText.trim(),
+      });
+
+      setSuggestions((current) => [response.data, ...current]);
+      setSuggestionText('');
+      setSuggestionMessage('Thanks! Your suggestion was sent to the admin team for review.');
+    } catch (error) {
+      setSuggestionMessage(getApiErrorMessage(error, 'Unable to submit your suggestion.'));
+    } finally {
+      setIsSubmittingSuggestion(false);
+    }
+  };
+
   const handleLogout = () => {
     clearAuth();
     navigate('/login', { replace: true });
@@ -604,11 +1130,8 @@ function DashboardPage({ userName = 'User' }) {
     ? `Your last application was approved in ${dashboardData.lastApprovalMinutes} minutes.`
     : 'Submit your first loan application to get started.';
 
-  const standardDocFields = APPLY_DOCUMENT_FIELDS.filter((field) => !field.emergencyOnly);
-  const emergencyDocField = APPLY_DOCUMENT_FIELDS.find((field) => field.key === 'emergencyDoc');
-  const reviewDocFields = APPLY_DOCUMENT_FIELDS.filter(
-    (field) => !field.emergencyOnly || isEmergency
-  );
+  const standardDocFields = APPLY_DOCUMENT_FIELDS;
+  const reviewDocFields = APPLY_DOCUMENT_FIELDS;
   const uploadedApplyDocs = reviewDocFields.filter((field) => applyDocuments[field.key]);
 
   const renderApplyDocCard = (field) => {
@@ -620,7 +1143,7 @@ function DashboardPage({ userName = 'User' }) {
           <input
             type="file"
             accept=".pdf,application/pdf"
-            disabled={isSubmittingApply}
+            disabled={applyFormBusy}
             onChange={(event) => handleApplyDocChange(field.key, event)}
           />
           <span className="doc-icon" aria-hidden="true">{field.icon}</span>
@@ -650,7 +1173,7 @@ function DashboardPage({ userName = 'User' }) {
             <button
               type="button"
               className="doc-remove"
-              disabled={isSubmittingApply}
+              disabled={applyFormBusy}
               onClick={(event) => removeApplyDoc(field.key, event)}
             >
               Remove
@@ -730,10 +1253,17 @@ function DashboardPage({ userName = 'User' }) {
           >
             Report Issue
           </button>
+          <button
+            type="button"
+            className={activeTab === 'profile' ? 'is-active' : ''}
+            onClick={() => setActiveTab('profile')}
+          >
+            Profile
+          </button>
         </nav>
 
         <div className="dashboard-user">
-          <strong>{userName}</strong>
+          <strong>{displayName}</strong>
         </div>
       </header>
 
@@ -928,6 +1458,7 @@ function DashboardPage({ userName = 'User' }) {
                       <th>Status</th>
                       <th>Deduction & Collection</th>
                       <th>Reason</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -958,6 +1489,36 @@ function DashboardPage({ userName = 'User' }) {
                             '—'
                           )}
                         </td>
+                        <td>
+                          {application.canUpdate || application.canDelete ? (
+                            <div className="application-actions-inline">
+                              {application.canUpdate ? (
+                                <button
+                                  type="button"
+                                  className="btn-nominee-edit"
+                                  onClick={() => openEditApplicationModal(application)}
+                                  disabled={isDeletingApplicationId === application.id}
+                                >
+                                  Update
+                                </button>
+                              ) : null}
+                              {application.canDelete ? (
+                                <button
+                                  type="button"
+                                  className="btn-application-delete"
+                                  onClick={() => handleDeleteApplication(application)}
+                                  disabled={isDeletingApplicationId === application.id}
+                                >
+                                  {isDeletingApplicationId === application.id
+                                    ? 'Deleting...'
+                                    : 'Delete'}
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -971,7 +1532,7 @@ function DashboardPage({ userName = 'User' }) {
           <section className="community-section">
             <div className="section-head">
               <h2>Community</h2>
-              <p>Support fellow Pathfinders and participate in profit-sharing initiatives.</p>
+              <p>Nominate people in your community who need assistance through Instant Path Helping Hand.</p>
             </div>
 
             {communityMessage && (
@@ -979,34 +1540,56 @@ function DashboardPage({ userName = 'User' }) {
             )}
 
             <article className="profit-card profit-card--full">
-              <p className="profit-label">Community Profit Share</p>
-              <h2>Nominate a member for our 5% profit-sharing grant.</h2>
+              <p className="profit-label">Instant Path Helping Hand</p>
+              <h2>Nominate someone who needs assistance.</h2>
               <p className="profit-copy">
-                Each month, Instant Path allocates 5% of profits to a nominated community
-                member. Submit nominations for people who represent responsible borrowing and
-                community impact.
+                At the end of each year, Instant Path donates 5% of profits to people in our
+                users&apos; communities who need assistance. Each user can submit up to{' '}
+                {nominationQuota.yearLimit} nominations per year and can update them anytime
+                during the year.
+              </p>
+              <p className="profit-quota">
+                {nominationQuota.year}: {nominationQuota.yearCount} of {nominationQuota.yearLimit}{' '}
+                nominations used
+                {nominationQuota.remaining > 0
+                  ? ` · ${nominationQuota.remaining} remaining`
+                  : ' · limit reached'}
               </p>
 
               <button
                 className="btn-nominate"
                 type="button"
                 onClick={() => {
-                  setShowNominateForm((current) => !current);
-                  setCommunityMessage('');
+                  if (showNominateForm) {
+                    resetNominationForm();
+                    setCommunityMessage('');
+                    return;
+                  }
+
+                  openNewNominationForm();
                 }}
+                disabled={!showNominateForm && nominationQuota.remaining <= 0}
               >
-                {showNominateForm ? 'Close Nomination Form' : 'Nominate Now'}
+                {showNominateForm
+                  ? 'Close Nomination Form'
+                  : nominationQuota.remaining <= 0
+                    ? 'Nomination Limit Reached'
+                    : 'Nominate Now'}
               </button>
             </article>
 
             {showNominateForm && (
               <article className="nominate-card">
-                <h3>Submit a Nomination</h3>
-                <p>Add a community member you believe deserves the profit-sharing grant.</p>
+                <h3>{editingNominationId ? 'Update Nomination' : 'Submit a Nomination'}</h3>
+                <p>
+                  {editingNominationId
+                    ? 'Update the details for this Helping Hand nomination.'
+                    : 'Tell us who needs assistance and how we can reach them.'}
+                </p>
 
                 <form className="nominate-form" onSubmit={handleNominate}>
                   <label>
-                    Nominee Name
+                    Name
                     <input
                       type="text"
                       placeholder="e.g. Maria N."
@@ -1018,12 +1601,63 @@ function DashboardPage({ userName = 'User' }) {
                   </label>
 
                   <label>
+                    Region
+                    <select
+                      value={nomineeRegion}
+                      onChange={(event) => {
+                        setNomineeRegion(event.target.value);
+                        setNomineeTown('');
+                      }}
+                      required
+                      disabled={isSubmittingNomination}
+                    >
+                      <option value="">Select region</option>
+                      {NAMIBIAN_REGIONS.map((region) => (
+                        <option key={region} value={region}>
+                          {region}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label>
                     Town
-                    <input
-                      type="text"
-                      placeholder="e.g. Windhoek"
+                    <select
                       value={nomineeTown}
                       onChange={(event) => setNomineeTown(event.target.value)}
+                      required
+                      disabled={isSubmittingNomination || !nomineeRegion}
+                    >
+                      <option value="">
+                        {nomineeRegion ? 'Select town' : 'Select a region first'}
+                      </option>
+                      {nomineeTowns.map((town) => (
+                        <option key={town} value={town}>
+                          {town}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label>
+                    Contact Person
+                    <input
+                      type="text"
+                      placeholder="Name of someone we can reach"
+                      value={nomineeContactPerson}
+                      onChange={(event) => setNomineeContactPerson(event.target.value)}
+                      required
+                      disabled={isSubmittingNomination}
+                    />
+                  </label>
+
+                  <label>
+                    Contact Number
+                    <input
+                      type="tel"
+                      placeholder="e.g. 0812345678"
+                      value={nomineeContactPhone}
+                      onChange={(event) => setNomineeContactPhone(event.target.value)}
                       required
                       disabled={isSubmittingNomination}
                     />
@@ -1033,7 +1667,7 @@ function DashboardPage({ userName = 'User' }) {
                     Reason for Nomination
                     <textarea
                       rows="4"
-                      placeholder="Explain why this member should receive the grant..."
+                      placeholder="Explain why this person needs assistance..."
                       value={nomineeReason}
                       onChange={(event) => setNomineeReason(event.target.value)}
                       required
@@ -1042,7 +1676,13 @@ function DashboardPage({ userName = 'User' }) {
                   </label>
 
                   <button className="btn-primary" type="submit" disabled={isSubmittingNomination}>
-                    {isSubmittingNomination ? 'Submitting...' : 'Submit Nomination'}
+                    {isSubmittingNomination
+                      ? editingNominationId
+                        ? 'Updating...'
+                        : 'Submitting...'
+                      : editingNominationId
+                        ? 'Update Nomination'
+                        : 'Submit Nomination'}
                   </button>
                 </form>
               </article>
@@ -1060,32 +1700,59 @@ function DashboardPage({ userName = 'User' }) {
 
               {nominees.length === 0 ? (
                 <article className="nominee-empty">
-                  <p>Use the nomination form above to recommend a community member.</p>
+                  <p>Use the nomination form above to recommend someone for Helping Hand.</p>
                 </article>
               ) : (
                 <div className="nominees-grid">
-                  {nominees.map((nominee) => (
-                    <article key={nominee.id} className="nominee-card">
-                      <div className="nominee-card-head">
-                        <span className="nominee-avatar nominee-avatar--light" aria-hidden="true">
-                          {nominee.name.charAt(0)}
-                        </span>
-                        <div>
-                          <strong>{nominee.name}</strong>
-                          <span className="nominee-town">{nominee.town}</span>
+                  {nominees.map((nominee) => {
+                    const canEdit =
+                      new Date(nominee.nominatedAt).getFullYear() === nominationQuota.year;
+
+                    return (
+                      <article key={nominee.id} className="nominee-card">
+                        <div className="nominee-card-head">
+                          <span className="nominee-avatar nominee-avatar--light" aria-hidden="true">
+                            {nominee.name.charAt(0)}
+                          </span>
+                          <div>
+                            <strong>{nominee.name}</strong>
+                            <span className="nominee-town">
+                              {[nominee.region, nominee.town].filter(Boolean).join(' · ')}
+                            </span>
+                          </div>
                         </div>
-                      </div>
 
-                      <p className="nominee-reason">{nominee.reason}</p>
+                        {nominee.contactPerson || nominee.contactPersonPhone ? (
+                          <p className="nominee-contact">
+                            Contact:{' '}
+                            {[nominee.contactPerson, nominee.contactPersonPhone]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        ) : null}
 
-                      <div className="nominee-card-foot">
-                        <small>
-                          Nominated on {formatNominationDate(nominee.nominatedAt)}
-                        </small>
-                        <span className="nominee-status">{nominee.status}</span>
-                      </div>
-                    </article>
-                  ))}
+                        <p className="nominee-reason">{nominee.reason}</p>
+
+                        <div className="nominee-card-foot">
+                          <small>
+                            Nominated on {formatNominationDate(nominee.nominatedAt)}
+                          </small>
+                          <div className="nominee-card-actions">
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                className="btn-nominee-edit"
+                                onClick={() => openEditNominationForm(nominee)}
+                              >
+                                Update
+                              </button>
+                            ) : null}
+                            <span className="nominee-status">{nominee.status}</span>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -1099,118 +1766,383 @@ function DashboardPage({ userName = 'User' }) {
               <p>Tell us what went wrong and optionally attach a screenshot.</p>
             </div>
 
-            {issueMessage && <p className="community-message">{issueMessage}</p>}
+            <div className="report-layout">
+              <aside className="suggestion-box" aria-label="System suggestions">
+                <h3>Suggestion Box</h3>
+                <p>Share ideas to improve Instant Path. Suggestions go to the admin team for review.</p>
 
-            <article className="report-card">
-              <form className="report-form" onSubmit={handleIssueSubmit}>
-                <label htmlFor="issue-type">
-                  Issue
-                  <select
-                    id="issue-type"
-                    value={issueType}
-                    onChange={(event) => setIssueType(event.target.value)}
-                    required
-                    disabled={isSubmittingIssue}
+                {suggestionMessage && (
+                  <p
+                    className={
+                      suggestionMessage.startsWith('Thanks')
+                        ? 'community-message'
+                        : 'auth-error'
+                    }
                   >
-                    <option value="">Select an issue</option>
-                    {ISSUE_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label htmlFor="issue-description">
-                  Description
-                  <textarea
-                    id="issue-description"
-                    rows="5"
-                    placeholder="Describe what happened, when it occurred, and any steps to reproduce the issue..."
-                    value={issueDescription}
-                    onChange={(event) => setIssueDescription(event.target.value)}
-                    required
-                    disabled={isSubmittingIssue}
-                  />
-                </label>
-
-                <label className="upload-box" htmlFor="issue-image">
-                  <input
-                    id="issue-image"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleIssueImageChange}
-                    disabled={isSubmittingIssue}
-                  />
-                  <span>Optional Image</span>
-                  <small>
-                    {issueImageName || 'Attach a screenshot or photo (optional)'}
-                  </small>
-                </label>
-
-                {issueImagePreview && (
-                  <div className="issue-image-preview">
-                    <img src={issueImagePreview} alt="Issue attachment preview" />
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={clearIssueImage}
-                      disabled={isSubmittingIssue}
-                    >
-                      Remove Image
-                    </button>
-                  </div>
+                    {suggestionMessage}
+                  </p>
                 )}
 
-                <button className="btn-primary" type="submit" disabled={isSubmittingIssue}>
-                  {isSubmittingIssue ? 'Submitting...' : 'Submit Issue'}
-                </button>
-              </form>
-            </article>
+                <form className="suggestion-form" onSubmit={handleSuggestionSubmit}>
+                  <label htmlFor="system-suggestion">
+                    Your suggestion
+                    <textarea
+                      id="system-suggestion"
+                      rows="5"
+                      placeholder="What would make this system better for you?"
+                      value={suggestionText}
+                      onChange={(event) => setSuggestionText(event.target.value)}
+                      required
+                      minLength={10}
+                      maxLength={2000}
+                      disabled={isSubmittingSuggestion}
+                    />
+                  </label>
+                  <button
+                    className="btn-primary"
+                    type="submit"
+                    disabled={isSubmittingSuggestion}
+                  >
+                    {isSubmittingSuggestion ? 'Sending...' : 'Send Suggestion'}
+                  </button>
+                </form>
 
-            <section className="issues-list">
-              <div className="section-head">
-                <h3>Your Reported Issues</h3>
-                <p>
-                  {issues.length === 0
-                    ? 'You have not reported any issues yet.'
-                    : `${issues.length} issue${issues.length === 1 ? '' : 's'} submitted by you.`}
-                </p>
-              </div>
+                {suggestions.length > 0 && (
+                  <div className="suggestion-history">
+                    <h4>Your recent suggestions</h4>
+                    <ul>
+                      {suggestions.slice(0, 3).map((item) => (
+                        <li key={item.id}>
+                          <p>{item.suggestion}</p>
+                          <small>
+                            {item.displayStatus} · {formatNominationDate(item.submittedAt)}
+                          </small>
+                          {item.adminComment ? (
+                            <small className="suggestion-admin-note">
+                              Admin: {item.adminComment}
+                            </small>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </aside>
 
-              {issues.length === 0 ? (
-                <article className="nominee-empty">
-                  <p>Submitted issues will appear here for your reference.</p>
-                </article>
-              ) : (
-                <div className="issues-grid">
-                  {issues.map((issue) => (
-                    <article key={issue.id} className="issue-card">
-                      <div className="issue-card-head">
-                        <strong>{issue.issueType}</strong>
-                        <span className={issue.statusClass || 'issue-status issue-status--pending'}>
-                          {issue.displayStatus || issue.status}
-                        </span>
+              <div className="report-main">
+                {issueMessage && <p className="community-message">{issueMessage}</p>}
+
+                <article className="report-card">
+                  <form className="report-form" onSubmit={handleIssueSubmit}>
+                    <label htmlFor="issue-type">
+                      Issue
+                      <select
+                        id="issue-type"
+                        value={issueType}
+                        onChange={(event) => setIssueType(event.target.value)}
+                        required
+                        disabled={isSubmittingIssue}
+                      >
+                        <option value="">Select an issue</option>
+                        {ISSUE_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label htmlFor="issue-description">
+                      Description
+                      <textarea
+                        id="issue-description"
+                        rows="5"
+                        placeholder="Describe what happened, when it occurred, and any steps to reproduce the issue..."
+                        value={issueDescription}
+                        onChange={(event) => setIssueDescription(event.target.value)}
+                        required
+                        disabled={isSubmittingIssue}
+                      />
+                    </label>
+
+                    <label className="upload-box" htmlFor="issue-image">
+                      <input
+                        id="issue-image"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleIssueImageChange}
+                        disabled={isSubmittingIssue}
+                      />
+                      <span>Optional Image</span>
+                      <small>
+                        {issueImageName || 'Attach a screenshot or photo (optional)'}
+                      </small>
+                    </label>
+
+                    {issueImagePreview && (
+                      <div className="issue-image-preview">
+                        <img src={issueImagePreview} alt="Issue attachment preview" />
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={clearIssueImage}
+                          disabled={isSubmittingIssue}
+                        >
+                          Remove Image
+                        </button>
                       </div>
-                      <p className="nominee-reason">{issue.description}</p>
-                      {issue.adminComment && (
-                        <p className="issue-admin-comment">
-                          <strong>Support response:</strong> {issue.adminComment}
-                        </p>
-                      )}
-                      {issue.imageUrl && (
-                        <img
-                          className="issue-card-image"
-                          src={`${API_BASE}${issue.imageUrl}`}
-                          alt="Issue attachment"
-                        />
-                      )}
-                      <small>Reported on {formatNominationDate(issue.reportedAt)}</small>
+                    )}
+
+                    <button className="btn-primary" type="submit" disabled={isSubmittingIssue}>
+                      {isSubmittingIssue ? 'Submitting...' : 'Submit Issue'}
+                    </button>
+                  </form>
+                </article>
+
+                <section className="issues-list">
+                  <div className="section-head">
+                    <h3>Your Reported Issues</h3>
+                    <p>
+                      {issues.length === 0
+                        ? 'You have not reported any issues yet.'
+                        : `${issues.length} issue${issues.length === 1 ? '' : 's'} submitted by you.`}
+                    </p>
+                  </div>
+
+                  {issues.length === 0 ? (
+                    <article className="nominee-empty">
+                      <p>Submitted issues will appear here for your reference.</p>
                     </article>
-                  ))}
-                </div>
-              )}
-            </section>
+                  ) : (
+                    <div className="issues-grid">
+                      {issues.map((issue) => (
+                        <article key={issue.id} className="issue-card">
+                          <div className="issue-card-head">
+                            <strong>{issue.issueType}</strong>
+                            <span className={issue.statusClass || 'issue-status issue-status--pending'}>
+                              {issue.displayStatus || issue.status}
+                            </span>
+                          </div>
+                          <p className="nominee-reason">{issue.description}</p>
+                          {issue.adminComment && (
+                            <p className="issue-admin-comment">
+                              <strong>Support response:</strong> {issue.adminComment}
+                            </p>
+                          )}
+                          {issue.imageUrl && (
+                            <SecureMedia
+                              className="issue-card-image"
+                              path={issue.imageUrl}
+                              alt="Issue attachment"
+                            />
+                          )}
+                          <small>Reported on {formatNominationDate(issue.reportedAt)}</small>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'profile' && (
+          <section className="profile-section">
+            <div className="section-head">
+              <h2>Your Profile</h2>
+              <p>Update your personal details and optionally change your password.</p>
+            </div>
+
+            {profileMessage && <p className="community-message">{profileMessage}</p>}
+            {profileError && <p className="auth-error">{profileError}</p>}
+
+            {isLoadingProfile ? (
+              <p className="community-message">Loading your profile...</p>
+            ) : (
+              <article className="profile-card">
+                <form className="profile-form" onSubmit={handleProfileSubmit}>
+                  <div className="profile-form-grid">
+                    <label htmlFor="profile-first-name">
+                      First Name
+                      <input
+                        id="profile-first-name"
+                        type="text"
+                        value={profileForm.firstName}
+                        onChange={(event) =>
+                          handleProfileFieldChange('firstName', event.target.value)
+                        }
+                        required
+                        disabled={isSavingProfile}
+                      />
+                    </label>
+
+                    <label htmlFor="profile-last-name">
+                      Last Name
+                      <input
+                        id="profile-last-name"
+                        type="text"
+                        value={profileForm.lastName}
+                        onChange={(event) =>
+                          handleProfileFieldChange('lastName', event.target.value)
+                        }
+                        required
+                        disabled={isSavingProfile}
+                      />
+                    </label>
+
+                    <label htmlFor="profile-phone">
+                      Phone Number
+                      <input
+                        id="profile-phone"
+                        type="tel"
+                        value={profileForm.phone}
+                        onChange={(event) =>
+                          handleProfileFieldChange('phone', event.target.value)
+                        }
+                        required
+                        disabled={isSavingProfile}
+                      />
+                    </label>
+
+                    <label htmlFor="profile-age">
+                      Age
+                      <input
+                        id="profile-age"
+                        type="number"
+                        min="18"
+                        max="120"
+                        value={profileForm.age}
+                        onChange={(event) =>
+                          handleProfileFieldChange('age', event.target.value)
+                        }
+                        required
+                        disabled={isSavingProfile}
+                      />
+                    </label>
+
+                    <label htmlFor="profile-region">
+                      Region
+                      <select
+                        id="profile-region"
+                        value={profileForm.region}
+                        onChange={(event) =>
+                          handleProfileFieldChange('region', event.target.value)
+                        }
+                        required
+                        disabled={isSavingProfile}
+                      >
+                        <option value="">Select your region</option>
+                        {NAMIBIAN_REGIONS.map((region) => (
+                          <option key={region} value={region}>
+                            {region}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label htmlFor="profile-town">
+                      Town
+                      <select
+                        id="profile-town"
+                        value={profileForm.town}
+                        onChange={(event) =>
+                          handleProfileFieldChange('town', event.target.value)
+                        }
+                        required
+                        disabled={!profileForm.region || isSavingProfile}
+                      >
+                        <option value="">
+                          {profileForm.region ? 'Select your town' : 'Select a region first'}
+                        </option>
+                        {profileTowns.map((town) => (
+                          <option key={town} value={town}>
+                            {town}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="profile-password-toggle">
+                    <div>
+                      <strong>Change password</strong>
+                      <p>Update your password without SMS verification.</p>
+                    </div>
+                    <label className="profile-switch" htmlFor="profile-change-password">
+                      <input
+                        id="profile-change-password"
+                        type="checkbox"
+                        checked={changePasswordEnabled}
+                        onChange={(event) =>
+                          handleChangePasswordToggle(event.target.checked)
+                        }
+                        disabled={isSavingProfile}
+                      />
+                      <span className="profile-switch-slider" aria-hidden="true" />
+                      <span className="visually-hidden">
+                        {changePasswordEnabled ? 'Disable' : 'Enable'} password change
+                      </span>
+                    </label>
+                  </div>
+
+                  {changePasswordEnabled && (
+                    <div className="profile-form-grid profile-password-fields">
+                      <label htmlFor="profile-current-password">
+                        Current Password
+                        <input
+                          id="profile-current-password"
+                          type="password"
+                          value={passwordForm.currentPassword}
+                          onChange={(event) =>
+                            handlePasswordFieldChange('currentPassword', event.target.value)
+                          }
+                          autoComplete="current-password"
+                          required={changePasswordEnabled}
+                          disabled={isSavingProfile}
+                        />
+                      </label>
+
+                      <label htmlFor="profile-new-password">
+                        New Password
+                        <input
+                          id="profile-new-password"
+                          type="password"
+                          value={passwordForm.newPassword}
+                          onChange={(event) =>
+                            handlePasswordFieldChange('newPassword', event.target.value)
+                          }
+                          autoComplete="new-password"
+                          minLength={8}
+                          required={changePasswordEnabled}
+                          disabled={isSavingProfile}
+                        />
+                      </label>
+
+                      <label htmlFor="profile-confirm-password">
+                        Confirm New Password
+                        <input
+                          id="profile-confirm-password"
+                          type="password"
+                          value={passwordForm.confirmPassword}
+                          onChange={(event) =>
+                            handlePasswordFieldChange('confirmPassword', event.target.value)
+                          }
+                          autoComplete="new-password"
+                          minLength={8}
+                          required={changePasswordEnabled}
+                          disabled={isSavingProfile}
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  <button className="btn-primary" type="submit" disabled={isSavingProfile}>
+                    {isSavingProfile ? 'Saving...' : 'Update Details'}
+                  </button>
+                </form>
+              </article>
+            )}
           </section>
         )}
       </main>
@@ -1230,7 +2162,9 @@ function DashboardPage({ userName = 'User' }) {
           >
             <div className="apply-modal-header">
               <div>
-                <h2 id="apply-modal-title">New Loan Application</h2>
+                <h2 id="apply-modal-title">
+                  {editingApplicationId ? 'Update Loan Application' : 'New Loan Application'}
+                </h2>
                 <p>
                   Complete your details to receive an instant decision. You can apply for up to{' '}
                   <strong>{formatCurrency(maxLoanAmount, 0)}</strong>
@@ -1241,7 +2175,7 @@ function DashboardPage({ userName = 'User' }) {
                 type="button"
                 className="apply-modal-close"
                 onClick={closeApplyModal}
-                disabled={isSubmittingApply}
+                disabled={applyFormBusy}
                 aria-label="Close"
               >
                 ×
@@ -1276,6 +2210,9 @@ function DashboardPage({ userName = 'User' }) {
             </div>
 
             {applyError && <p className="auth-error">{applyError}</p>}
+            {isLoadingEditDocuments && (
+              <p className="community-message">Loading your uploaded documents...</p>
+            )}
 
             <div className="application-form">
               {applyStep === 1 && (
@@ -1290,7 +2227,7 @@ function DashboardPage({ userName = 'User' }) {
                         placeholder={`e.g. ${Math.min(maxLoanAmount, 5000)}`}
                         value={loanAmount}
                         onChange={(event) => setLoanAmount(event.target.value)}
-                        disabled={isSubmittingApply}
+                        disabled={applyFormBusy}
                       />
                     </label>
 
@@ -1299,7 +2236,7 @@ function DashboardPage({ userName = 'User' }) {
                       <select
                         value={repaymentTerm}
                         onChange={(event) => setRepaymentTerm(event.target.value)}
-                        disabled={isSubmittingApply}
+                        disabled={applyFormBusy}
                       >
                         <option value="1">1 Month</option>
                         <option value="2">2 Months</option>
@@ -1311,7 +2248,9 @@ function DashboardPage({ userName = 'User' }) {
                   <div className="apply-summary">
                     <h3>Repayment Summary</h3>
                     <p className="apply-summary-note">
-                      Fixed 30% interest rate and a 1% NAMFISA fee.
+                      {interestPercent}% interest
+                      {interestPercent === 25 ? ' for first-time applicants' : ''}
+                      {' '}and a {namfisaFeePercent}% NAMFISA fee.
                     </p>
 
                     <div className="summary-rows">
@@ -1320,11 +2259,11 @@ function DashboardPage({ userName = 'User' }) {
                         <strong>{formatCurrency(principal)}</strong>
                       </div>
                       <div className="summary-row">
-                        <span>Total Interest (30%)</span>
+                        <span>Total Interest ({interestPercent}%)</span>
                         <strong>{formatCurrency(summary.interest)}</strong>
                       </div>
                       <div className="summary-row">
-                        <span>NAMFISA Fee (1%)</span>
+                        <span>NAMFISA Fee ({namfisaFeePercent}%)</span>
                         <strong>{formatCurrency(summary.namfisaFee)}</strong>
                       </div>
                     </div>
@@ -1339,62 +2278,17 @@ function DashboardPage({ userName = 'User' }) {
                       <strong>{formatCurrency(summary.monthly, 3)}</strong>
                     </div>
                   </div>
-
-                  <div className={`emergency-box${isEmergency ? ' is-open' : ''}`}>
-                    <div className="emergency-head">
-                      <div>
-                        <strong>Emergency (70%) Request</strong>
-                        <p>
-                          This path provides 70% immediate liquidity but requires emergency
-                          justification such as medical, natural disaster, or urgent family needs.
-                        </p>
-                      </div>
-                      <label className="toggle">
-                        <input
-                          type="checkbox"
-                          checked={isEmergency}
-                          onChange={(event) => setIsEmergency(event.target.checked)}
-                          disabled={isSubmittingApply}
-                        />
-                        <span />
-                      </label>
-                    </div>
-
-                    {isEmergency && (
-                      <div className="emergency-fields">
-                        <label>
-                          Emergency Description
-                          <textarea
-                            rows="4"
-                            placeholder="Please describe the nature of your emergency..."
-                            value={emergencyNote}
-                            onChange={(event) => setEmergencyNote(event.target.value)}
-                            disabled={isSubmittingApply}
-                          />
-                        </label>
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
 
               {applyStep === 2 && (
                 <div className="apply-step apply-step--docs">
                   <div className="docs-section">
-                    <p className="docs-label">Standard Documentation</p>
+                    <p className="docs-label">Required Documentation</p>
                     <div className="docs-grid">
                       {standardDocFields.map(renderApplyDocCard)}
                     </div>
                   </div>
-
-                  {isEmergency && emergencyDocField && (
-                    <div className="docs-section">
-                      <p className="docs-label">Emergency Documentation</p>
-                      <div className="docs-grid docs-grid--single">
-                        {renderApplyDocCard(emergencyDocField)}
-                      </div>
-                    </div>
-                  )}
 
                   {uploadedApplyDocs.length > 0 && (
                     <div className="apply-docs-display">
@@ -1425,11 +2319,11 @@ function DashboardPage({ userName = 'User' }) {
                         <strong>{months} month{months === 1 ? '' : 's'}</strong>
                       </div>
                       <div className="apply-review-item">
-                        <span>Total Interest (30%)</span>
+                        <span>Total Interest ({interestPercent}%)</span>
                         <strong>{formatCurrency(summary.interest)}</strong>
                       </div>
                       <div className="apply-review-item">
-                        <span>NAMFISA Fee (1%)</span>
+                        <span>NAMFISA Fee ({namfisaFeePercent}%)</span>
                         <strong>{formatCurrency(summary.namfisaFee)}</strong>
                       </div>
                       <div className="apply-review-item apply-review-item--highlight">
@@ -1441,13 +2335,6 @@ function DashboardPage({ userName = 'User' }) {
                         <strong>{formatCurrency(summary.monthly, 3)}</strong>
                       </div>
                     </div>
-
-                    {isEmergency && (
-                      <div className="apply-review-section">
-                        <h4>Emergency Request</h4>
-                        <p>{emergencyNote.trim()}</p>
-                      </div>
-                    )}
 
                     <div className="apply-review-section">
                       <h4>Documentation</h4>
@@ -1497,7 +2384,7 @@ function DashboardPage({ userName = 'User' }) {
                   <button
                     className="btn-secondary"
                     type="button"
-                    disabled={isSubmittingApply}
+                    disabled={applyFormBusy}
                     onClick={closeApplyModal}
                   >
                     Cancel
@@ -1506,7 +2393,7 @@ function DashboardPage({ userName = 'User' }) {
                   <button
                     className="btn-secondary"
                     type="button"
-                    disabled={isSubmittingApply}
+                    disabled={applyFormBusy}
                     onClick={handleApplyBack}
                   >
                     Back
@@ -1517,28 +2404,38 @@ function DashboardPage({ userName = 'User' }) {
                   <button
                     className="btn-primary"
                     type="button"
-                    disabled={isSubmittingApply}
+                    disabled={applyFormBusy}
                     onClick={handleApplyNext}
                   >
                     Next
                   </button>
                 ) : (
                   <>
-                    <button
-                      className="btn-secondary"
-                      type="button"
-                      disabled={isSubmittingApply}
-                      onClick={(event) => handleApply(event, 'draft')}
-                    >
-                      Save Draft
-                    </button>
+                    {!editingApplicationId ? (
+                      <button
+                        className="btn-secondary"
+                        type="button"
+                        disabled={applyFormBusy}
+                        onClick={(event) => handleApply(event, 'draft')}
+                      >
+                        Save Draft
+                      </button>
+                    ) : null}
                     <button
                       className="btn-primary"
                       type="button"
-                      disabled={isSubmittingApply}
+                      disabled={applyFormBusy}
                       onClick={(event) => handleApply(event, 'submitted')}
                     >
-                      {isSubmittingApply ? 'Submitting...' : 'Submit Application'}
+                      {isSubmittingApply
+                        ? editingApplicationId
+                          ? 'Updating...'
+                          : 'Submitting...'
+                        : isLoadingEditDocuments
+                          ? 'Loading...'
+                          : editingApplicationId
+                            ? 'Update Application'
+                            : 'Submit Application'}
                     </button>
                   </>
                 )}
