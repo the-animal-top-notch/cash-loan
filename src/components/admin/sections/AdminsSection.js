@@ -98,7 +98,7 @@ function AdminsSection({
                   name="phone"
                   value={adminForm.phone}
                   onChange={handleAdminFormChange}
-                  placeholder="0812345678"
+                  placeholder="0812345678, 264812345678 or +264812345678"
                   disabled={isSavingAdmin}
                   required
                 />

@@ -2009,6 +2009,91 @@
     width: 100%;
   }
 
+  .applications-table-wrap {
+    overflow: visible;
+    background: transparent;
+    border: none;
+  }
+
+  .applications-table thead {
+    display: none;
+  }
+
+  .applications-table,
+  .applications-table tbody,
+  .applications-table tr,
+  .applications-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .applications-table tbody {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .applications-table tbody tr {
+    padding: 0.35rem 1rem 0.85rem;
+    border: 1px solid #e4e8ed;
+    border-radius: 16px;
+    background: #ffffff;
+  }
+
+  .applications-table tbody tr:hover {
+    background: #ffffff;
+  }
+
+  .applications-table tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid #eef1f4;
+    text-align: right;
+    font-size: 0.92rem;
+  }
+
+  .applications-table tbody td:last-child {
+    border-bottom: none;
+    padding-bottom: 0.35rem;
+  }
+
+  .applications-table tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 42%;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6b7280;
+    text-align: left;
+  }
+
+  .applications-table-cell--stack {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+  }
+
+  .applications-table-cell--stack::before {
+    flex: none;
+  }
+
+  .applications-table .application-decision-reason,
+  .applications-table .application-deduction-dates {
+    max-width: none;
+  }
+
+  .applications-table .application-actions-inline {
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .applications-table .repayment-schedule-cards {
+    width: 100%;
+  }
+
   .application-head {
     flex-direction: column;
     gap: 1rem;

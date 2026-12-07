@@ -4,7 +4,7 @@ import Swal from 'sweetalert2';
 import * as dashboardApi from '../api/dashboard';
 import { createSecureFileObjectUrl } from '../api/files';
 import SecureMedia from '../components/SecureMedia';
-import { normalizePhone } from '../api/auth';
+import { isValidPhone, normalizePhone, PHONE_FORMAT_MESSAGE, PHONE_PLACEHOLDER } from '../api/auth';
 import { NAMIBIAN_REGIONS, REGION_TOWNS } from '../content/regions';
 import {
   clearAuth,
@@ -802,6 +802,11 @@ function DashboardPage({ userName = 'User' }) {
       return;
     }
 
+    if (!isValidPhone(nomineeContactPhone)) {
+      setCommunityMessage(PHONE_FORMAT_MESSAGE);
+      return;
+    }
+
     const isUpdate = Boolean(editingNominationId);
     const confirmation = await confirmAction(
       isUpdate
@@ -916,6 +921,16 @@ function DashboardPage({ userName = 'User' }) {
       return;
     }
 
+    const confirmation = await confirmAction({
+      title: 'Submit issue?',
+      text: 'Send this issue report to the support team?',
+      confirmButtonText: 'Yes, submit',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
     setIsSubmittingIssue(true);
     setIssueMessage('');
 
@@ -934,9 +949,15 @@ function DashboardPage({ userName = 'User' }) {
       setIssueType('');
       setIssueDescription('');
       clearIssueImage();
-      setIssueMessage('Your issue has been submitted. Our support team will review it shortly.');
+      await showSuccess(
+        'Issue submitted',
+        'Your issue has been submitted. Our support team will review it shortly.'
+      );
     } catch (error) {
-      setIssueMessage(getApiErrorMessage(error, 'Unable to submit your issue.'));
+      await showError(
+        'Could not submit issue',
+        getApiErrorMessage(error, 'Unable to submit your issue.')
+      );
     } finally {
       setIsSubmittingIssue(false);
     }
@@ -1023,6 +1044,11 @@ function DashboardPage({ userName = 'User' }) {
       return;
     }
 
+    if (!isValidPhone(profileForm.phone)) {
+      setProfileError(PHONE_FORMAT_MESSAGE);
+      return;
+    }
+
     if (Number(profileForm.age) < 18) {
       setProfileError('You must be at least 18 years old.');
       return;
@@ -1048,6 +1074,18 @@ function DashboardPage({ userName = 'User' }) {
         setProfileError('New passwords do not match.');
         return;
       }
+    }
+
+    const confirmation = await confirmAction({
+      title: changePasswordEnabled ? 'Update profile and password?' : 'Update profile?',
+      text: changePasswordEnabled
+        ? 'Save your profile details and change your password?'
+        : 'Save your updated profile details?',
+      confirmButtonText: 'Yes, update',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
     }
 
     setIsSavingProfile(true);
@@ -1081,13 +1119,17 @@ function DashboardPage({ userName = 'User' }) {
       }));
       setPasswordForm(EMPTY_PASSWORD_FORM);
       setChangePasswordEnabled(false);
-      setProfileMessage(
+      await showSuccess(
+        'Profile updated',
         changePasswordEnabled
           ? 'Your details and password have been updated.'
           : 'Your details have been updated.'
       );
     } catch (error) {
-      setProfileError(getApiErrorMessage(error, 'Unable to update your profile.'));
+      await showError(
+        'Could not update profile',
+        getApiErrorMessage(error, 'Unable to update your profile.')
+      );
     } finally {
       setIsSavingProfile(false);
     }
@@ -1101,6 +1143,16 @@ function DashboardPage({ userName = 'User' }) {
       return;
     }
 
+    const confirmation = await confirmAction({
+      title: 'Send suggestion?',
+      text: 'Submit this suggestion to the admin team?',
+      confirmButtonText: 'Yes, send',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
     setIsSubmittingSuggestion(true);
     setSuggestionMessage('');
 
@@ -1111,15 +1163,32 @@ function DashboardPage({ userName = 'User' }) {
 
       setSuggestions((current) => [response.data, ...current]);
       setSuggestionText('');
-      setSuggestionMessage('Thanks! Your suggestion was sent to the admin team for review.');
+      await showSuccess(
+        'Suggestion sent',
+        'Thanks! Your suggestion was sent to the admin team for review.'
+      );
     } catch (error) {
-      setSuggestionMessage(getApiErrorMessage(error, 'Unable to submit your suggestion.'));
+      await showError(
+        'Could not send suggestion',
+        getApiErrorMessage(error, 'Unable to submit your suggestion.')
+      );
     } finally {
       setIsSubmittingSuggestion(false);
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const confirmation = await confirmAction({
+      title: 'Log out?',
+      text: 'You will need to sign in again to access your dashboard.',
+      confirmButtonText: 'Yes, log out',
+      icon: 'warning',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
     clearAuth();
     navigate('/login', { replace: true });
   };
@@ -1464,23 +1533,25 @@ function DashboardPage({ userName = 'User' }) {
                   <tbody>
                     {applications.map((application) => (
                       <tr key={application.id}>
-                        <td>
+                        <td data-label="Amount">
                           <strong>{application.loanAmountFormatted}</strong>
                         </td>
-                        <td>{application.loanPurpose}</td>
-                        <td>{application.repaymentTermMonths} month{application.repaymentTermMonths === 1 ? '' : 's'}</td>
-                        <td>{application.totalRepayableFormatted}</td>
-                        <td>{application.monthlyPaymentFormatted}</td>
-                        <td>{formatNominationDate(application.createdAt)}</td>
-                        <td>
+                        <td data-label="Purpose">{application.loanPurpose}</td>
+                        <td data-label="Term">
+                          {application.repaymentTermMonths} month{application.repaymentTermMonths === 1 ? '' : 's'}
+                        </td>
+                        <td data-label="Total Repayable">{application.totalRepayableFormatted}</td>
+                        <td data-label="Monthly Payment">{application.monthlyPaymentFormatted}</td>
+                        <td data-label="Submitted">{formatNominationDate(application.createdAt)}</td>
+                        <td data-label="Status">
                           <span className={getApplicationStatusClass(application.displayStatus)}>
                             {application.displayStatus}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Deduction & Collection" className="applications-table-cell--stack">
                           {renderLoanSchedule(application)}
                         </td>
-                        <td>
+                        <td data-label="Reason" className="applications-table-cell--stack">
                           {application.displayStatus === 'Rejected' && application.decisionReason ? (
                             <span className="application-decision-reason">{application.decisionReason}</span>
                           ) : application.displayStatus === 'Submitted (pending review)' ? (
@@ -1489,7 +1560,7 @@ function DashboardPage({ userName = 'User' }) {
                             '—'
                           )}
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           {application.canUpdate || application.canDelete ? (
                             <div className="application-actions-inline">
                               {application.canUpdate ? (
@@ -1655,7 +1726,7 @@ function DashboardPage({ userName = 'User' }) {
                     Contact Number
                     <input
                       type="tel"
-                      placeholder="e.g. 0812345678"
+                      placeholder={PHONE_PLACEHOLDER}
                       value={nomineeContactPhone}
                       onChange={(event) => setNomineeContactPhone(event.target.value)}
                       required
@@ -1996,6 +2067,7 @@ function DashboardPage({ userName = 'User' }) {
                       <input
                         id="profile-phone"
                         type="tel"
+                        placeholder={PHONE_PLACEHOLDER}
                         value={profileForm.phone}
                         onChange={(event) =>
                           handleProfileFieldChange('phone', event.target.value)

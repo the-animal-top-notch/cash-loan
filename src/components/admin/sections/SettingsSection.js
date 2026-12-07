@@ -59,7 +59,7 @@ function SettingsSection({
                 name="phone"
                 value={profilePhone}
                 onChange={(event) => setProfilePhone(event.target.value)}
-                placeholder="0812345678"
+                placeholder="0812345678, 264812345678 or +264812345678"
                 disabled={isUpdatingPhone}
                 required
               />

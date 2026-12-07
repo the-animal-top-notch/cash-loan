@@ -401,8 +401,8 @@
     gap: 1.5rem;
   }
 
-  .auth-info h1 {
-    max-width: none;
+  .auth-info {
+    display: none;
   }
 
   .auth-card-wrap {

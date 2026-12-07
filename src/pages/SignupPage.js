@@ -49,6 +49,11 @@ function SignupPage() {
       return;
     }
 
+    if (!authApi.isValidPhone(phone)) {
+      setFormError(authApi.PHONE_FORMAT_MESSAGE);
+      return;
+    }
+
     setFormError('');
     setIsLoading(true);
 
@@ -204,7 +209,7 @@ function SignupPage() {
                 <input
                   id="phone"
                   type="tel"
-                  placeholder="081 ### ### or 085 ### ####"
+                  placeholder={authApi.PHONE_PLACEHOLDER}
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   autoComplete="tel"

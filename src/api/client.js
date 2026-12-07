@@ -22,7 +22,16 @@ const REFRESHABLE_MESSAGES = new Set([
 
 let refreshPromise = null;
 
+function isCredentialAttempt(path) {
+  return path === '/api/auth/login' || path === '/api/auth/admin/login';
+}
+
 function handleAuthFailure(status, path, message) {
+  // A wrong password on the login form is not an expired session.
+  if (isCredentialAttempt(path)) {
+    return;
+  }
+
   const isSessionFailure =
     status === 401 ||
     (status === 403 && SESSION_FAILURE_MESSAGES.has(message));
@@ -37,11 +46,13 @@ function handleAuthFailure(status, path, message) {
     return;
   }
 
-  const isAdminRoute = path.startsWith('/api/admin');
   const currentPath = window.location.pathname;
+  const onAdminPage = currentPath.startsWith('/admin');
+  const isAdminRoute = path.startsWith('/api/admin') || path.startsWith('/api/auth/admin') || onAdminPage;
   const loginPath = isAdminRoute ? '/admin/login' : '/login';
+  const alreadyOnLogin = currentPath === loginPath || currentPath.startsWith(`${loginPath}/`);
 
-  if (!currentPath.startsWith(loginPath)) {
+  if (!alreadyOnLogin) {
     window.location.replace(loginPath);
   }
 }

@@ -33,6 +33,11 @@ function ForgotPasswordPage() {
       return;
     }
 
+    if (!authApi.isValidPhone(phone)) {
+      setFormError(authApi.PHONE_FORMAT_MESSAGE);
+      return;
+    }
+
     setFormError('');
     setFormMessage('');
     setIsLoading(true);
@@ -166,7 +171,7 @@ function ForgotPasswordPage() {
                 <input
                   id="reset-phone"
                   type="tel"
-                  placeholder="081 000 0000"
+                  placeholder={authApi.PHONE_PLACEHOLDER}
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   autoComplete="tel"

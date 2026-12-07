@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import * as adminApi from '../../api/admin';
+import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../../api/auth';
 import { clearAuth, getApiErrorMessage, getAdminRoleLabel, isSuperAdmin, saveAuth } from '../../services/authStorage';
 import 'sweetalert2/dist/sweetalert2.min.css';
 import '../../Admin.css';
@@ -989,6 +990,11 @@ function AdminDashboardPage({ user, token }) {
     event.preventDefault();
     clearMessage();
 
+    if (!isValidPhone(adminForm.phone)) {
+      await showError('Invalid phone number', PHONE_FORMAT_MESSAGE);
+      return;
+    }
+
     const isUpdate = Boolean(editingAdminId);
     const confirmation = await confirmAction(
       isUpdate
@@ -1081,7 +1087,18 @@ function AdminDashboardPage({ user, token }) {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const confirmation = await confirmAction({
+      title: 'Log out?',
+      text: 'You will need to sign in again to access the admin dashboard.',
+      confirmButtonText: 'Yes, log out',
+      icon: 'warning',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
     clearAuth();
     navigate('/admin/login', { replace: true });
   };
@@ -1130,6 +1147,11 @@ function AdminDashboardPage({ user, token }) {
 
     if (!nextPhone) {
       await showError('Phone required', 'Phone number is required.');
+      return;
+    }
+
+    if (!isValidPhone(nextPhone)) {
+      await showError('Invalid phone number', PHONE_FORMAT_MESSAGE);
       return;
     }
 
