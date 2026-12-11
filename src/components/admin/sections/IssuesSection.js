@@ -53,7 +53,7 @@ function IssuesSection({
                           <span className="admin-applicant-avatar">{issue.reporter.initials}</span>
                           <div>
                             <strong>{issue.reporter.name}</strong>
-                            <small>{issue.reporter.email || issue.reporter.phone}</small>
+                            <small>{issue.reporter.phone || '—'}</small>
                           </div>
                         </div>
                       </td>

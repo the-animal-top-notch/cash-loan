@@ -55,10 +55,6 @@ function UserReviewModal({
                   <strong>{userReview.user.name}</strong>
                 </div>
                 <div className="admin-review-item">
-                  <span>Email</span>
-                  <strong>{userReview.user.email || '—'}</strong>
-                </div>
-                <div className="admin-review-item">
                   <span>Phone</span>
                   <strong>{userReview.user.phone}</strong>
                 </div>

@@ -36,7 +36,7 @@ const testimonials = [
 
 function LandingPage() {
   const [loanAmount, setLoanAmount] = useState(5000);
-  const [months, setMonths] = useState(3);
+  const months = loanAmount >= 20000 ? 3 : loanAmount >= 10000 ? 2 : 1;
   const [activeTestimonial, setActiveTestimonial] = useState(1);
   const [namfisaFeeRate, setNamfisaFeeRate] = useState(DEFAULT_NAMFISA_FEE_RATE);
   const [namfisaFeePercent, setNamfisaFeePercent] = useState(1);
@@ -209,19 +209,19 @@ function LandingPage() {
                   id="loan-amount"
                   type="range"
                   min="500"
-                  max="50000"
+                  max="100000"
                   step="500"
                   value={loanAmount}
                   onChange={(event) => setLoanAmount(Number(event.target.value))}
                   style={{
                     background: `linear-gradient(90deg, #f58220 ${
-                      ((loanAmount - 500) / (50000 - 500)) * 100
-                    }%, #eceff3 ${((loanAmount - 500) / (50000 - 500)) * 100}%)`,
+                      ((loanAmount - 500) / (100000 - 500)) * 100
+                    }%, #eceff3 ${((loanAmount - 500) / (100000 - 500)) * 100}%)`,
                   }}
                 />
                 <div className="slider-ends">
                   <span>N$ 500</span>
-                  <span>N$ 50,000</span>
+                  <span>N$ 100,000</span>
                 </div>
               </div>
 
@@ -239,7 +239,7 @@ function LandingPage() {
                   max="3"
                   step="1"
                   value={months}
-                  onChange={(event) => setMonths(Number(event.target.value))}
+                  disabled
                   style={{
                     background: `linear-gradient(90deg, #f58220 ${
                       ((months - 1) / 2) * 100
@@ -247,8 +247,9 @@ function LandingPage() {
                   }}
                 />
                 <div className="slider-ends">
-                  <span>1 Month</span>
-                  <span>3 Months</span>
+                  <span>N$500–N$9,999: 1 mo</span>
+                  <span>N$10k–N$19,999: 2 mo</span>
+                  <span>N$20k–N$100k: 3 mo</span>
                 </div>
               </div>
             </div>

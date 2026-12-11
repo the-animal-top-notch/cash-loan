@@ -8,10 +8,12 @@ import 'sweetalert2/dist/sweetalert2.min.css';
 import '../../Admin.css';
 import AdminLayout from '../../components/admin/AdminLayout';
 import StatsSection from '../../components/admin/sections/StatsSection';
+import ProfitSection from '../../components/admin/sections/ProfitSection';
 import ReviewsSection from '../../components/admin/sections/ReviewsSection';
 import IssuesSection from '../../components/admin/sections/IssuesSection';
 import SuggestionsSection from '../../components/admin/sections/SuggestionsSection';
 import UsersSection from '../../components/admin/sections/UsersSection';
+import ApplicantAccessSection from '../../components/admin/sections/ApplicantAccessSection';
 import AdminsSection from '../../components/admin/sections/AdminsSection';
 import SettingsSection from '../../components/admin/sections/SettingsSection';
 import LoanReviewModal from '../../components/admin/modals/LoanReviewModal';
@@ -115,10 +117,20 @@ function AdminDashboardPage({ user, token }) {
   const adminName = [currentUser.firstName, currentUser.lastName].filter(Boolean).join(' ') || 'System Admin';
   const adminRoleLabel = getAdminRoleLabel(currentUser) || 'Admin';
 
+  const [profitSummary, setProfitSummary] = useState(null);
+  const [profitMonth, setProfitMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [updatingLoanBlockUserId, setUpdatingLoanBlockUserId] = useState(null);
+  const [isExportingUsers, setIsExportingUsers] = useState(false);
+
   const loadActivityStats = useCallback(async () => {
     const response = await adminApi.getAdminActivityStats(token);
     setActivityStats(response.data);
   }, [token]);
+
+  const loadProfitSummary = useCallback(async () => {
+    const response = await adminApi.getAdminProfitSummary(token, profitMonth);
+    setProfitSummary(response.data);
+  }, [token, profitMonth]);
 
   const loadApplications = useCallback(async () => {
     const response = await adminApi.getAdminApplications(token, { search, page, limit: TABLE_PAGE_SIZE });
@@ -228,6 +240,10 @@ function AdminDashboardPage({ user, token }) {
           await loadActivityStats();
         }
 
+        if (activeNav === 'profit') {
+          await loadProfitSummary();
+        }
+
         if (activeNav === 'reviews') {
           await Promise.all([loadApplications(), loadLendingPool(), loadLoanFees()]);
         }
@@ -240,7 +256,7 @@ function AdminDashboardPage({ user, token }) {
           await loadSuggestions();
         }
 
-        if (activeNav === 'users') {
+        if (activeNav === 'users' || activeNav === 'loanAccess') {
           await loadUsers();
         }
 
@@ -261,7 +277,7 @@ function AdminDashboardPage({ user, token }) {
     };
 
     load();
-  }, [activeNav, canManageAdmins, loadActivityStats, loadAdmins, loadApplications, loadIssues, loadSuggestions, loadLendingPool, loadLoanFees, loadUsers, navigate]);
+  }, [activeNav, canManageAdmins, loadActivityStats, loadProfitSummary, loadAdmins, loadApplications, loadIssues, loadSuggestions, loadLendingPool, loadLoanFees, loadUsers, navigate]);
 
   const closeSidebar = useCallback(() => {
     setSidebarOpen(false);
@@ -986,6 +1002,87 @@ function AdminDashboardPage({ user, token }) {
     clearMessage();
   };
 
+  const handleDownloadAllUsers = async () => {
+    setIsExportingUsers(true);
+    clearMessage();
+
+    try {
+      await adminApi.downloadAllUsersExport(token, { search });
+      showMessage('User records downloaded successfully.');
+    } catch (error) {
+      showMessage(getApiErrorMessage(error, 'Unable to download user records.'), 'error');
+    } finally {
+      setIsExportingUsers(false);
+    }
+  };
+
+  const handleToggleUserLoanBlock = async (userRecord) => {
+    const nextBlocked = !userRecord.isLoanBlocked;
+    let reason = '';
+
+    if (nextBlocked) {
+      const result = await Swal.fire({
+        ...SWAL_CONFIRM,
+        icon: 'warning',
+        title: 'Block user from applying?',
+        text: `${userRecord.name} will not be able to submit new loan applications until unblocked.`,
+        input: 'text',
+        inputLabel: 'Reason (optional)',
+        inputPlaceholder: 'e.g. Unpaid balance or verification issue',
+        confirmButtonText: 'Yes, block',
+      });
+
+      if (!result.isConfirmed) {
+        return;
+      }
+
+      reason = (result.value || '').trim();
+    } else {
+      const result = await confirmAction({
+        title: 'Unblock user?',
+        text: `Allow ${userRecord.name} to submit new loan applications again?`,
+        confirmButtonText: 'Yes, unblock',
+      });
+
+      if (!result.isConfirmed) {
+        return;
+      }
+    }
+
+    setUpdatingLoanBlockUserId(userRecord.id);
+    clearMessage();
+
+    try {
+      const response = await adminApi.updateAdminUserLoanBlock(token, userRecord.id, {
+        isLoanBlocked: nextBlocked,
+        reason,
+      });
+
+      setUsers((current) =>
+        current.map((item) =>
+          item.id === userRecord.id
+            ? {
+                ...item,
+                isLoanBlocked: response.data.isLoanBlocked,
+                loanBlockReason: response.data.loanBlockReason,
+              }
+            : item
+        )
+      );
+
+      await showSuccess(
+        nextBlocked ? 'User blocked' : 'User unblocked',
+        nextBlocked
+          ? `${userRecord.name} can no longer apply for loans.`
+          : `${userRecord.name} can apply for loans again.`
+      );
+    } catch (error) {
+      await showError('Could not update loan access', getApiErrorMessage(error));
+    } finally {
+      setUpdatingLoanBlockUserId(null);
+    }
+  };
+
   const handleSaveAdmin = async (event) => {
     event.preventDefault();
     clearMessage();
@@ -1300,6 +1397,15 @@ function AdminDashboardPage({ user, token }) {
         <StatsSection activityStats={activityStats} isLoading={isLoading} />
       )}
 
+      {activeNav === 'profit' && (
+        <ProfitSection
+          profitSummary={profitSummary}
+          profitMonth={profitMonth}
+          setProfitMonth={setProfitMonth}
+          isLoading={isLoading}
+        />
+      )}
+
       {activeNav === 'reviews' && (
         <ReviewsSection
           isLoading={isLoading}
@@ -1356,6 +1462,22 @@ function AdminDashboardPage({ user, token }) {
           page={page}
           setPage={setPage}
           openUserReview={openUserReview}
+          isExportingUsers={isExportingUsers}
+          handleDownloadAllUsers={handleDownloadAllUsers}
+        />
+      )}
+
+      {activeNav === 'loanAccess' && (
+        <ApplicantAccessSection
+          isLoading={isLoading}
+          users={users}
+          pagination={pagination}
+          page={page}
+          setPage={setPage}
+          updatingLoanBlockUserId={updatingLoanBlockUserId}
+          handleToggleUserLoanBlock={handleToggleUserLoanBlock}
+          isExportingUsers={isExportingUsers}
+          handleDownloadAllUsers={handleDownloadAllUsers}
         />
       )}
 

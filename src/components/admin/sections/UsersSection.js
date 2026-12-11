@@ -7,6 +7,8 @@ function UsersSection({
   page,
   setPage,
   openUserReview,
+  isExportingUsers,
+  handleDownloadAllUsers,
 }) {
   return (
     <section className="admin-panel">
@@ -15,6 +17,14 @@ function UsersSection({
           <h2>User Management</h2>
           <p>Review user statistics and payment behaviour before changing account access.</p>
         </div>
+        <button
+          type="button"
+          className="admin-btn admin-btn--primary"
+          onClick={handleDownloadAllUsers}
+          disabled={isExportingUsers}
+        >
+          {isExportingUsers ? 'Downloading...' : 'Download All Users'}
+        </button>
       </div>
 
       {isLoading ? (
@@ -25,7 +35,6 @@ function UsersSection({
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Email</th>
                 <th>Phone</th>
                 <th>Region</th>
                 <th>Status</th>
@@ -35,13 +44,12 @@ function UsersSection({
             <tbody>
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan="6">No users found.</td>
+                  <td colSpan="5">No users found.</td>
                 </tr>
               ) : (
                 users.map((userRecord) => (
                   <tr key={userRecord.id}>
                     <td data-label="Name">{userRecord.name}</td>
-                    <td data-label="Email">{userRecord.email || '—'}</td>
                     <td data-label="Phone">{userRecord.phone}</td>
                     <td data-label="Region">{userRecord.region || '—'}</td>
                     <td data-label="Status">

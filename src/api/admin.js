@@ -86,6 +86,11 @@ export function getAdminActivityStats(token) {
   return apiRequest('/api/admin/activity-stats', { token });
 }
 
+export function getAdminProfitSummary(token, month = '') {
+  const query = month ? `?month=${encodeURIComponent(month)}` : '';
+  return apiRequest(`/api/admin/profit-summary${query}`, { token });
+}
+
 export function getAdminApplications(token, { search = '', page = 1, limit = 20 } = {}) {
   const params = new URLSearchParams({
     search,
@@ -308,4 +313,27 @@ export function updateAdminSuggestion(token, id, { status, adminComment }) {
     token,
     body: { status, adminComment },
   });
+}
+
+export function updateAdminUserLoanBlock(token, userId, { isLoanBlocked, reason = '' }) {
+  return apiRequest(`/api/admin/users/${userId}/loan-block`, {
+    method: 'PATCH',
+    token,
+    body: { isLoanBlocked, reason },
+  });
+}
+
+export function downloadAllUsersExport(token, { search = '' } = {}) {
+  const params = new URLSearchParams();
+
+  if (search) {
+    params.set('search', search);
+  }
+
+  const query = params.toString();
+  return downloadAdminExport(
+    `/api/admin/users/export${query ? `?${query}` : ''}`,
+    token,
+    'instant-path-users.xlsx'
+  );
 }

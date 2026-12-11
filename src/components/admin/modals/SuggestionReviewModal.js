@@ -50,10 +50,6 @@ function SuggestionReviewModal({
               <strong>{reviewSuggestion.submitter.name}</strong>
             </div>
             <div className="admin-review-item">
-              <span>Email</span>
-              <strong>{reviewSuggestion.submitter.email || '—'}</strong>
-            </div>
-            <div className="admin-review-item">
               <span>Phone</span>
               <strong>{reviewSuggestion.submitter.phone || '—'}</strong>
             </div>

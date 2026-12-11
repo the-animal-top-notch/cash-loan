@@ -174,7 +174,7 @@ function ReviewsSection({
                             <span className="admin-applicant-avatar">{application.applicant.initials}</span>
                             <div>
                               <strong>{application.applicant.name}</strong>
-                              <small>{application.applicant.email}</small>
+                              <small>{application.applicant.phone || '—'}</small>
                             </div>
                           </div>
                         </td>

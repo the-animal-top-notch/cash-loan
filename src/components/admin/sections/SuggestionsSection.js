@@ -54,9 +54,7 @@ function SuggestionsSection({
                           </span>
                           <div>
                             <strong>{suggestion.submitter.name}</strong>
-                            <small>
-                              {suggestion.submitter.email || suggestion.submitter.phone}
-                            </small>
+                            <small>{suggestion.submitter.phone || '—'}</small>
                           </div>
                         </div>
                       </td>

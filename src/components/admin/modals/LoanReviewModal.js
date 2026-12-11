@@ -64,10 +64,6 @@ function LoanReviewModal({
               <strong>{reviewApplication.applicant.name}</strong>
             </div>
             <div className="admin-review-item">
-              <span>Email</span>
-              <strong>{reviewApplication.applicant.email}</strong>
-            </div>
-            <div className="admin-review-item">
               <span>Phone</span>
               <strong>{reviewApplication.applicant.phone || '—'}</strong>
             </div>

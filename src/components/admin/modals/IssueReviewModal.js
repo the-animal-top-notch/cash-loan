@@ -51,10 +51,6 @@ function IssueReviewModal({
               <strong>{reviewIssue.reporter.name}</strong>
             </div>
             <div className="admin-review-item">
-              <span>Email</span>
-              <strong>{reviewIssue.reporter.email || '—'}</strong>
-            </div>
-            <div className="admin-review-item">
               <span>Phone</span>
               <strong>{reviewIssue.reporter.phone || '—'}</strong>
             </div>

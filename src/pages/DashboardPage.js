@@ -280,7 +280,7 @@ function DashboardPage({ userName = 'User' }) {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
   const [loanAmount, setLoanAmount] = useState('');
-  const [repaymentTerm, setRepaymentTerm] = useState('3');
+  const [monthlySalary, setMonthlySalary] = useState('');
   const [editingApplicationId, setEditingApplicationId] = useState(null);
   const [isDeletingApplicationId, setIsDeletingApplicationId] = useState(null);
   const [nominees, setNominees] = useState([]);
@@ -326,8 +326,11 @@ function DashboardPage({ userName = 'User' }) {
   const firstName = displayName.split(' ')[0];
   const profileTowns = profileForm.region ? REGION_TOWNS[profileForm.region] || [] : [];
   const nomineeTowns = nomineeRegion ? REGION_TOWNS[nomineeRegion] || [] : [];
-  const months = Number(repaymentTerm);
   const principal = Number(loanAmount) || 0;
+  const salaryValue = Number(monthlySalary) || 0;
+  const maxLoanFromSalary = Math.round(salaryValue * 0.8 * 100) / 100;
+  const exceedsSalaryLimit = salaryValue > 0 && principal > maxLoanFromSalary;
+  const months = principal >= 20000 ? 3 : principal >= 10000 ? 2 : 1;
 
   const interestRate = dashboardData?.interestRate ?? DEFAULT_INTEREST_RATE;
   const namfisaFeeRate = dashboardData?.namfisaFeeRate ?? DEFAULT_NAMFISA_FEE_RATE;
@@ -346,7 +349,7 @@ function DashboardPage({ userName = 'User' }) {
   }, [principal, months, interestRate, namfisaFeeRate]);
 
   const stats = dashboardData?.stats || DEFAULT_STATS;
-  const preApprovedLimit = dashboardData?.preApprovedLimit || 5000;
+  const preApprovedLimit = dashboardData?.preApprovedLimit || 100000;
   const maxLoanAmount = dashboardData?.effectiveMaxLoanAmount ?? preApprovedLimit;
   const isPoolLimited = Boolean(dashboardData?.isPoolLimited);
   const limitNote = dashboardData?.limitNote || 'Available to borrow today';
@@ -411,7 +414,7 @@ function DashboardPage({ userName = 'User' }) {
 
   const resetApplyForm = useCallback(() => {
     setLoanAmount('');
-    setRepaymentTerm('3');
+    setMonthlySalary('');
     setEditingApplicationId(null);
     setApplyError('');
     setApplyStep(1);
@@ -437,7 +440,7 @@ function DashboardPage({ userName = 'User' }) {
     resetApplyDocuments();
     setEditingApplicationId(application.id);
     setLoanAmount(String(application.loanAmount || ''));
-    setRepaymentTerm(String(application.repaymentTermMonths || '3'));
+    setMonthlySalary('');
     setApplyStep(1);
     setApplyError('');
     setApplyMessage('');
@@ -499,11 +502,23 @@ function DashboardPage({ userName = 'User' }) {
   }, [showApplyModal, closeApplyModal]);
 
   const validateApplyStep1 = () => {
+    if (!salaryValue || salaryValue <= 0) {
+      setApplyError('Please enter your monthly salary.');
+      return false;
+    }
+
     if (!principal || principal < 500 || principal > maxLoanAmount) {
       setApplyError(
         isPoolLimited
           ? `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)} based on the current lending pool.`
           : `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)}.`
+      );
+      return false;
+    }
+
+    if (principal > maxLoanFromSalary) {
+      setApplyError(
+        `Application declined: you can only borrow up to 80% of your salary (${formatCurrency(maxLoanFromSalary)}).`
       );
       return false;
     }
@@ -598,6 +613,7 @@ function DashboardPage({ userName = 'User' }) {
   const buildApplyFormData = (status) => {
     const formData = new FormData();
     formData.append('loanAmount', String(principal));
+    formData.append('monthlySalary', String(salaryValue));
     formData.append('repaymentTermMonths', String(months));
     formData.append('status', status);
 
@@ -2291,6 +2307,22 @@ function DashboardPage({ userName = 'User' }) {
                 <div className="apply-step apply-step--details">
                   <div className="form-grid">
                     <label>
+                      Monthly Salary (N$)
+                      <input
+                        type="number"
+                        min={1}
+                        step="any"
+                        placeholder="e.g. 10000"
+                        value={monthlySalary}
+                        onChange={(event) => {
+                          setMonthlySalary(event.target.value);
+                          setApplyError('');
+                        }}
+                        disabled={applyFormBusy}
+                      />
+                    </label>
+
+                    <label>
                       Loan Amount Requested (N$)
                       <input
                         type="number"
@@ -2298,24 +2330,39 @@ function DashboardPage({ userName = 'User' }) {
                         max={maxLoanAmount}
                         placeholder={`e.g. ${Math.min(maxLoanAmount, 5000)}`}
                         value={loanAmount}
-                        onChange={(event) => setLoanAmount(event.target.value)}
+                        onChange={(event) => {
+                          setLoanAmount(event.target.value);
+                          setApplyError('');
+                        }}
                         disabled={applyFormBusy}
                       />
                     </label>
 
                     <label>
-                      Repayment Term
-                      <select
-                        value={repaymentTerm}
-                        onChange={(event) => setRepaymentTerm(event.target.value)}
-                        disabled={applyFormBusy}
-                      >
-                        <option value="1">1 Month</option>
-                        <option value="2">2 Months</option>
-                        <option value="3">3 Months</option>
-                      </select>
+                      Repayment Term (Automatic)
+                      <input
+                        type="text"
+                        value={`${months} Month${months === 1 ? '' : 's'}`}
+                        readOnly
+                        disabled
+                      />
                     </label>
                   </div>
+
+                  <p className="apply-summary-note">
+                    Terms: N$500 – N$9,999 (1 month) · N$10,000 – N$19,999 (2 months) · N$20,000 – N$100,000 (3 months).
+                    {salaryValue > 0 && (
+                      <>
+                        {' '}Max based on 80% of salary: <strong>{formatCurrency(maxLoanFromSalary)}</strong>.
+                      </>
+                    )}
+                  </p>
+
+                  {exceedsSalaryLimit && (
+                    <p className="auth-error">
+                      Application declined: you can only borrow up to 80% of your salary ({formatCurrency(maxLoanFromSalary)}).
+                    </p>
+                  )}
 
                   <div className="apply-summary">
                     <h3>Repayment Summary</h3>

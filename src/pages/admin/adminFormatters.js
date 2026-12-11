@@ -1,3 +1,10 @@
+export function formatCurrency(value, decimals = 2) {
+  return `N$ ${Number(value || 0).toLocaleString('en-NA', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
+}
+
 export function formatDate(value) {
   return new Date(value).toLocaleDateString('en-NA', {
     month: 'short',
