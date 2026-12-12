@@ -34,6 +34,29 @@ const testimonials = [
   },
 ];
 
+const howItWorksSteps = [
+  {
+    number: '01',
+    title: 'Register with your phone',
+    description: 'Verify your cellphone with a one-time code and create your Instant Path account in minutes.',
+  },
+  {
+    number: '02',
+    title: 'Apply for a loan',
+    description: 'Enter your salary and request amount. Tier 1 allows up to 50% of salary, Tier 2 up to 60%, and Tier 3 up to 70%.',
+  },
+  {
+    number: '03',
+    title: 'Get reviewed and paid',
+    description: 'All applications are reviewed within 24 hours or less. Once approved, funds are paid to your account or EFT.',
+  },
+  {
+    number: '04',
+    title: 'Repay and unlock higher tiers',
+    description: 'Tier 1 starts at N$500–N$9,999. Complete repayments to unlock Tier 2 (60% of salary) and Tier 3 (70% of salary).',
+  },
+];
+
 function LandingPage() {
   const [loanAmount, setLoanAmount] = useState(5000);
   const months = loanAmount >= 20000 ? 3 : loanAmount >= 10000 ? 2 : 1;
@@ -105,7 +128,7 @@ function LandingPage() {
           <a href="#home" className="is-active">
             Home
           </a>
-          <a href="#calculator">How it Works</a>
+          <a href="#how-it-works">How it Works</a>
           <a href="#stories">Success Stories</a>
         </nav>
 
@@ -189,12 +212,34 @@ function LandingPage() {
           </div>
         </section>
 
+        <section className="how-it-works-section" id="how-it-works">
+          <div className="section-intro">
+            <h2>How It Works</h2>
+            <p>
+              Four clear steps from registration to repayment. All loans attract a fixed 30% interest
+              plus a {namfisaFeePercent}% NAMFISA fee.
+            </p>
+          </div>
+
+          <ol className="how-it-works-steps">
+            {howItWorksSteps.map((step) => (
+              <li key={step.number} className="how-it-works-step">
+                <span className="how-it-works-step__number" aria-hidden="true">
+                  {step.number}
+                </span>
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
         <section className="calculator-section" id="calculator">
           <div className="section-intro">
             <h2>Plan Your Path</h2>
             <p>
-              Calculate your repayment instantly. First-time applicants pay 25% interest;
-              returning applicants pay 30%, plus a {namfisaFeePercent}% NAMFISA fee.
+              Calculate your repayment instantly. All loans attract a fixed 30% interest,
+              plus a {namfisaFeePercent}% NAMFISA fee. Borrow up to 50%, 60%, or 70% of your salary depending on your tier.
             </p>
           </div>
 

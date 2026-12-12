@@ -84,7 +84,7 @@ const DEFAULT_INTEREST_RATE = 0.3;
 const DEFAULT_NAMFISA_FEE_RATE = 0.01;
 
 const DEFAULT_STATS = [
-  { label: 'Pre-approved Limit', value: 'N$ 5,000', note: 'Available to borrow today' },
+  { label: 'Pre-approved Limit', value: 'N$ 9,999', note: 'Tier 1 starting limit' },
   { label: 'Active Loan Balance', value: 'N$ 0.00', note: 'Currently outstanding' },
   { label: 'Next Payment', value: 'N$ 0.00', note: 'No payment due' },
   { label: 'Total Repaid', value: 'N$ 0.00', note: 'Lifetime repayments' },
@@ -328,8 +328,6 @@ function DashboardPage({ userName = 'User' }) {
   const nomineeTowns = nomineeRegion ? REGION_TOWNS[nomineeRegion] || [] : [];
   const principal = Number(loanAmount) || 0;
   const salaryValue = Number(monthlySalary) || 0;
-  const maxLoanFromSalary = Math.round(salaryValue * 0.8 * 100) / 100;
-  const exceedsSalaryLimit = salaryValue > 0 && principal > maxLoanFromSalary;
   const months = principal >= 20000 ? 3 : principal >= 10000 ? 2 : 1;
 
   const interestRate = dashboardData?.interestRate ?? DEFAULT_INTEREST_RATE;
@@ -349,10 +347,23 @@ function DashboardPage({ userName = 'User' }) {
   }, [principal, months, interestRate, namfisaFeeRate]);
 
   const stats = dashboardData?.stats || DEFAULT_STATS;
-  const preApprovedLimit = dashboardData?.preApprovedLimit || 100000;
-  const maxLoanAmount = dashboardData?.effectiveMaxLoanAmount ?? preApprovedLimit;
+  const preApprovedLimit = dashboardData?.preApprovedLimit || 9999;
+  const tierOrPoolMax = dashboardData?.effectiveMaxLoanAmount ?? preApprovedLimit;
   const isPoolLimited = Boolean(dashboardData?.isPoolLimited);
   const limitNote = dashboardData?.limitNote || 'Available to borrow today';
+  const applicantTierLabel = dashboardData?.applicantTierLabel || 'Tier 1';
+  const paidRepaymentCount = dashboardData?.paidRepaymentCount || 0;
+  const salaryLoanRatio = Number(dashboardData?.salaryLoanRatio) || 0.5;
+  const salaryLoanPercent = Number(dashboardData?.salaryLoanPercent) || Math.round(salaryLoanRatio * 100);
+  const maxLoanFromSalary =
+    salaryValue > 0 ? Math.round(salaryValue * salaryLoanRatio * 100) / 100 : null;
+  const maxLoanAmount =
+    maxLoanFromSalary != null
+      ? Math.min(tierOrPoolMax, maxLoanFromSalary)
+      : tierOrPoolMax;
+  const isSalaryLimited =
+    maxLoanFromSalary != null && maxLoanFromSalary < tierOrPoolMax;
+  const exceedsEligibleMax = principal > 0 && principal > maxLoanAmount;
   const canApplyForLoan = Boolean(dashboardData?.canApplyForLoan);
   const applyBlockMessage = dashboardData?.applyBlockMessage || '';
   const currentApplication = dashboardData?.currentApplication || applications[0] || null;
@@ -509,16 +520,11 @@ function DashboardPage({ userName = 'User' }) {
 
     if (!principal || principal < 500 || principal > maxLoanAmount) {
       setApplyError(
-        isPoolLimited
-          ? `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)} based on the current lending pool.`
-          : `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)}.`
-      );
-      return false;
-    }
-
-    if (principal > maxLoanFromSalary) {
-      setApplyError(
-        `Application declined: you can only borrow up to 80% of your salary (${formatCurrency(maxLoanFromSalary)}).`
+        isSalaryLimited
+          ? `Application declined: your max loan is ${formatCurrency(maxLoanAmount)} (lower of your tier limit and ${salaryLoanPercent}% of salary).`
+          : isPoolLimited
+            ? `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)} based on the current lending pool.`
+            : `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)} for your current tier.`
       );
       return false;
     }
@@ -1367,7 +1373,7 @@ function DashboardPage({ userName = 'User' }) {
                   <strong>{formatCurrency(preApprovedLimit, 0)}</strong>
                   {isPoolLimited && (
                     <>
-                      , with up to <strong>{formatCurrency(maxLoanAmount, 0)}</strong> available in the
+                      , with up to <strong>{formatCurrency(tierOrPoolMax, 0)}</strong> available in the
                       lending pool today
                     </>
                   )}
@@ -1487,7 +1493,7 @@ function DashboardPage({ userName = 'User' }) {
                   {isPoolLimited && (
                     <>
                       {' '}
-                      Available to apply today: <strong>{formatCurrency(maxLoanAmount, 0)}</strong>.
+                      Available to apply today: <strong>{formatCurrency(tierOrPoolMax, 0)}</strong>.
                     </>
                   )}
                 </p>
@@ -2254,9 +2260,14 @@ function DashboardPage({ userName = 'User' }) {
                   {editingApplicationId ? 'Update Loan Application' : 'New Loan Application'}
                 </h2>
                 <p>
-                  Complete your details to receive an instant decision. You can apply for up to{' '}
+                  Complete your details to receive an instant decision. Max loan:{' '}
                   <strong>{formatCurrency(maxLoanAmount, 0)}</strong>
-                  {isPoolLimited ? ' based on the current lending pool' : ''}.
+                  {isSalaryLimited
+                    ? ` (limited by ${salaryLoanPercent}% of salary)`
+                    : isPoolLimited
+                      ? ' (limited by lending pool)'
+                      : ` (${applicantTierLabel})`}
+                  .
                 </p>
               </div>
               <button
@@ -2350,26 +2361,25 @@ function DashboardPage({ userName = 'User' }) {
                   </div>
 
                   <p className="apply-summary-note">
-                    Terms: N$500 – N$9,999 (1 month) · N$10,000 – N$19,999 (2 months) · N$20,000 – N$100,000 (3 months).
-                    {salaryValue > 0 && (
-                      <>
-                        {' '}Max based on 80% of salary: <strong>{formatCurrency(maxLoanFromSalary)}</strong>.
-                      </>
+                    Current {applicantTierLabel} ({paidRepaymentCount} repayment{paidRepaymentCount === 1 ? '' : 's'}):
+                    tier max {formatCurrency(preApprovedLimit, 0)}.
+                    {maxLoanFromSalary != null && (
+                      <> Salary max ({salaryLoanPercent}%): {formatCurrency(maxLoanFromSalary)}.</>
                     )}
+                    {' '}Eligible max: <strong>{formatCurrency(maxLoanAmount)}</strong>.
+                    Terms by amount: N$500–N$9,999 (1 month) · N$10,000–N$19,999 (2 months) · N$20,000–N$100,000 (3 months).
                   </p>
 
-                  {exceedsSalaryLimit && (
+                  {exceedsEligibleMax && (
                     <p className="auth-error">
-                      Application declined: you can only borrow up to 80% of your salary ({formatCurrency(maxLoanFromSalary)}).
+                      Application declined: your max loan is {formatCurrency(maxLoanAmount)} (lower of your tier limit and {salaryLoanPercent}% of salary).
                     </p>
                   )}
 
                   <div className="apply-summary">
                     <h3>Repayment Summary</h3>
                     <p className="apply-summary-note">
-                      {interestPercent}% interest
-                      {interestPercent === 25 ? ' for first-time applicants' : ''}
-                      {' '}and a {namfisaFeePercent}% NAMFISA fee.
+                      {interestPercent}% interest and a {namfisaFeePercent}% NAMFISA fee.
                     </p>
 
                     <div className="summary-rows">
