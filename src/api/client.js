@@ -1,6 +1,6 @@
 import { clearAuth, getAuth, saveAuth } from '../services/authStorage';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:3001';
+const API_BASE = process.env.REACT_APP_API_URL || 'https://api.instantpathloans.com';
 
 const SESSION_FAILURE_MESSAGES = new Set([
   'Authentication required',

@@ -50,16 +50,6 @@ function SiteFooter() {
       </div>
 
       <div className="footer-bottom">
-        <p className="footer-credit">
-          A digital Cash Loan by{' '}
-          <a
-            href="https://kopanovertex.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Kopano-Vertex Trading CC
-          </a>
-        </p>
         <span>© 2026 Instant Path Cash Loans. All rights reserved.</span>
         <span className="compliant-badge">NAMFISA Compliant</span>
       </div>

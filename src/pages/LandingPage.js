@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import logo from '../assets/instant path.png';
 import heroImage from '../assets/money.png';
 import SiteFooter from '../components/SiteFooter';
-import NamfisaCertificate from '../components/NamfisaCertificate';
 import { getLoanFees } from '../api/public';
 import '../App.css';
 
@@ -396,8 +395,6 @@ function LandingPage() {
             </Link>
           </div>
         </section>
-
-        <NamfisaCertificate />
       </main>
 
       <SiteFooter />
