@@ -209,7 +209,7 @@ function SignupPage() {
                 <input
                   id="phone"
                   type="tel"
-                  placeholder={authApi.PHONE_PLACEHOLDER}
+                  placeholder="Enter your cellphone number"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   autoComplete="tel"
