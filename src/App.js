@@ -8,6 +8,7 @@ import AdminLoginPage from './pages/admin/AdminLoginPage';
 import AdminForgotPasswordPage from './pages/admin/AdminForgotPasswordPage';
 import AdminRoute from './pages/admin/AdminRoute';
 import InfoPage from './pages/InfoPage';
+import WhatsAppButton from './components/WhatsAppButton';
 
 function App() {
   return (
@@ -31,6 +32,7 @@ function App() {
         <Route path="/complaints" element={<InfoPage pageKey="complaints" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <WhatsAppButton />
     </BrowserRouter>
   );
 }

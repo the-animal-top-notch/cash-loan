@@ -18,6 +18,10 @@ export function statusClass(displayStatus) {
     return 'admin-status admin-status--approved';
   }
 
+  if (displayStatus === 'Active') {
+    return 'admin-status admin-status--progress';
+  }
+
   if (
     displayStatus === 'Action Required'
     || displayStatus === 'Rejected'

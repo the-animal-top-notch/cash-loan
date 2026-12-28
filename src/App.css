@@ -712,6 +712,25 @@ img {
   line-height: 1.65;
 }
 
+.footer-grid .footer-brand .footer-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  color: var(--black);
+  font-weight: 700;
+}
+
+.footer-whatsapp svg {
+  color: #25d366;
+}
+
+.footer-brand .footer-whatsapp-note {
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
 .social-links {
   display: flex;
   gap: 0.65rem;
@@ -783,6 +802,13 @@ img {
   height: 0.5rem;
   border-radius: 999px;
   background: #22c55e;
+}
+
+/* Keep the fixed WhatsApp button clear of the last footer row. */
+@media (max-width: 1320px) {
+  .footer {
+    padding-bottom: 6rem;
+  }
 }
 
 @media (max-width: 980px) {

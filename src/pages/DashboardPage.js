@@ -110,6 +110,11 @@ const APPLY_DOCUMENT_FIELDS = [
   { key: 'payslip', label: 'Latest Payslip', description: 'Proof of income (PDF)', icon: '📄' },
 ];
 
+const PAYOUT_METHODS = [
+  { value: 'account_transfer', label: 'Account Transfer' },
+  { value: 'eft', label: 'EFT' },
+];
+
 const EMPTY_APPLY_DOCUMENTS = {
   certifiedId: null,
   bankStatement: null,
@@ -281,6 +286,7 @@ function DashboardPage({ userName = 'User' }) {
   const [dashboardData, setDashboardData] = useState(null);
   const [loanAmount, setLoanAmount] = useState('');
   const [monthlySalary, setMonthlySalary] = useState('');
+  const [payoutMethod, setPayoutMethod] = useState('');
   const [editingApplicationId, setEditingApplicationId] = useState(null);
   const [isDeletingApplicationId, setIsDeletingApplicationId] = useState(null);
   const [nominees, setNominees] = useState([]);
@@ -426,6 +432,7 @@ function DashboardPage({ userName = 'User' }) {
   const resetApplyForm = useCallback(() => {
     setLoanAmount('');
     setMonthlySalary('');
+    setPayoutMethod('');
     setEditingApplicationId(null);
     setApplyError('');
     setApplyStep(1);
@@ -452,6 +459,7 @@ function DashboardPage({ userName = 'User' }) {
     setEditingApplicationId(application.id);
     setLoanAmount(String(application.loanAmount || ''));
     setMonthlySalary('');
+    setPayoutMethod(application.payoutMethod || '');
     setApplyStep(1);
     setApplyError('');
     setApplyMessage('');
@@ -526,6 +534,11 @@ function DashboardPage({ userName = 'User' }) {
             ? `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)} based on the current lending pool.`
             : `Loan amount must be between N$500 and ${formatCurrency(maxLoanAmount, 0)} for your current tier.`
       );
+      return false;
+    }
+
+    if (!payoutMethod) {
+      setApplyError('Please choose how you want to receive your funds.');
       return false;
     }
 
@@ -621,6 +634,7 @@ function DashboardPage({ userName = 'User' }) {
     formData.append('loanAmount', String(principal));
     formData.append('monthlySalary', String(salaryValue));
     formData.append('repaymentTermMonths', String(months));
+    formData.append('payoutMethod', payoutMethod);
     formData.append('status', status);
 
     APPLY_DOCUMENT_FIELDS.forEach((field) => {
@@ -726,7 +740,7 @@ function DashboardPage({ userName = 'User' }) {
           await showInfo(
             'No changes made',
             response.message ||
-              'No changes were made. Update the amount, term, or documents before saving.'
+              'No changes were made. Update the amount, payout method, or documents before saving.'
           );
           return;
         }
@@ -1370,14 +1384,7 @@ function DashboardPage({ userName = 'User' }) {
                 <h1>Welcome back, {firstName}.</h1>
                 <p>
                   {lastApprovalText} You currently have a pre-approved limit of{' '}
-                  <strong>{formatCurrency(preApprovedLimit, 0)}</strong>
-                  {isPoolLimited && (
-                    <>
-                      , with up to <strong>{formatCurrency(tierOrPoolMax, 0)}</strong> available in the
-                      lending pool today
-                    </>
-                  )}
-                  .
+                  <strong>{formatCurrency(preApprovedLimit, 0)}</strong>.
                 </p>
 
                 <div className="status-row">
@@ -1478,7 +1485,7 @@ function DashboardPage({ userName = 'User' }) {
               </div>
             </section>
 
-            <DashboardCharts />
+            <DashboardCharts token={token} />
           </>
         )}
 
@@ -2358,6 +2365,28 @@ function DashboardPage({ userName = 'User' }) {
                         disabled
                       />
                     </label>
+
+                    <label>
+                      Receive Funds By
+                      <select
+                        value={payoutMethod}
+                        onChange={(event) => {
+                          setPayoutMethod(event.target.value);
+                          setApplyError('');
+                        }}
+                        disabled={applyFormBusy}
+                        required
+                      >
+                        <option value="" disabled>
+                          Select an option
+                        </option>
+                        {PAYOUT_METHODS.map((method) => (
+                          <option key={method.value} value={method.value}>
+                            {method.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
 
                   <p className="apply-summary-note">
@@ -2446,6 +2475,12 @@ function DashboardPage({ userName = 'User' }) {
                       <div className="apply-review-item">
                         <span>Repayment Term</span>
                         <strong>{months} month{months === 1 ? '' : 's'}</strong>
+                      </div>
+                      <div className="apply-review-item">
+                        <span>Receive Funds By</span>
+                        <strong>
+                          {PAYOUT_METHODS.find((method) => method.value === payoutMethod)?.label}
+                        </strong>
                       </div>
                       <div className="apply-review-item">
                         <span>Total Interest ({interestPercent}%)</span>

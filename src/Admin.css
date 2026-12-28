@@ -726,6 +726,18 @@
   margin-top: 1rem;
 }
 
+.admin-proof-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.admin-table .admin-proof-missing {
+  display: block;
+  margin-top: 0.35rem;
+  color: #b45309;
+}
+
 .admin-proof-preview img {
   display: block;
   width: min(100%, 360px);

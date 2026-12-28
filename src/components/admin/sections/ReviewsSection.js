@@ -188,6 +188,10 @@ function ReviewsSection({
                           <span className={statusClass(application.displayStatus)}>
                             {application.displayStatus}
                           </span>
+                          {['approved', 'active'].includes(application.status)
+                            && !application.proofOfPaymentUrl && (
+                            <small className="admin-proof-missing">No proof of payment</small>
+                          )}
                         </td>
                         <td data-label="Actions">
                           <div className="admin-table-actions">

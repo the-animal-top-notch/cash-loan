@@ -130,27 +130,8 @@ export function updateApplicationStatus(
   id,
   status,
   reason = '',
-  deductionDates = null,
-  proofOfPaymentFile = null
+  deductionDates = null
 ) {
-  if (proofOfPaymentFile) {
-    const formData = new FormData();
-    formData.append('status', status);
-    formData.append('reason', reason || '');
-
-    if (deductionDates) {
-      formData.append('deductionDates', JSON.stringify(deductionDates));
-    }
-
-    formData.append('proofOfPayment', proofOfPaymentFile);
-
-    return apiRequest(`/api/admin/applications/${id}/status`, {
-      method: 'PATCH',
-      token,
-      body: formData,
-    });
-  }
-
   const body = { status, reason };
 
   if (deductionDates) {
@@ -161,6 +142,17 @@ export function updateApplicationStatus(
     method: 'PATCH',
     token,
     body,
+  });
+}
+
+export function attachProofOfPayment(token, id, proofOfPaymentFile) {
+  const formData = new FormData();
+  formData.append('proofOfPayment', proofOfPaymentFile);
+
+  return apiRequest(`/api/admin/applications/${id}/proof-of-payment`, {
+    method: 'PATCH',
+    token,
+    body: formData,
   });
 }
 

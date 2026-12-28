@@ -12,6 +12,8 @@ function LoanReviewModal({
   proofOfPaymentPreview,
   handleProofOfPaymentChange,
   clearProofOfPayment,
+  isSavingProof,
+  handleSaveProofOfPayment,
   isLoadingPayments,
   loanPayments,
   paymentSummary,
@@ -24,6 +26,10 @@ function LoanReviewModal({
   if (!reviewApplication) {
     return null;
   }
+
+  const isApprovedLoan = ['approved', 'active', 'closed'].includes(reviewApplication.status);
+  const hasProofOfPayment = Boolean(reviewApplication.proofOfPaymentUrl);
+  const isBusy = isUpdatingApplication || isSavingProof;
 
   return (
     <div
@@ -49,7 +55,7 @@ function LoanReviewModal({
             type="button"
             className="admin-review-close"
             onClick={closeReviewModal}
-            disabled={isUpdatingApplication}
+            disabled={isBusy}
             aria-label="Close"
           >
             ×
@@ -88,6 +94,10 @@ function LoanReviewModal({
             <div className="admin-review-item">
               <span>Purpose</span>
               <strong>{reviewApplication.purpose}</strong>
+            </div>
+            <div className="admin-review-item">
+              <span>Payout Method</span>
+              <strong>{reviewApplication.payoutMethodLabel || 'Not specified'}</strong>
             </div>
             <div className="admin-review-item">
               <span>Status</span>
@@ -149,40 +159,6 @@ function LoanReviewModal({
                 ))}
               </div>
             </div>
-
-            <div className="admin-review-section">
-              <h3>Proof of Payment</h3>
-              <p className="admin-review-note">
-                Attach an image of the proof of payment before approving. The applicant will receive
-                an SMS confirming that payment has been completed to their account or EFT.
-              </p>
-
-              <label className="admin-proof-upload" htmlFor="admin-proof-of-payment">
-                <input
-                  id="admin-proof-of-payment"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleProofOfPaymentChange}
-                  disabled={isUpdatingApplication}
-                />
-                <strong>{proofOfPaymentName || 'Choose proof of payment image'}</strong>
-                <span>Image files only (JPG, PNG, WEBP)</span>
-              </label>
-
-              {proofOfPaymentPreview && (
-                <div className="admin-proof-preview">
-                  <img src={proofOfPaymentPreview} alt="Proof of payment preview" />
-                  <button
-                    type="button"
-                    className="admin-btn admin-btn--ghost admin-btn--small"
-                    onClick={clearProofOfPayment}
-                    disabled={isUpdatingApplication}
-                  >
-                    Remove
-                  </button>
-                </div>
-              )}
-            </div>
           </>
         )}
 
@@ -200,18 +176,64 @@ function LoanReviewModal({
           </div>
         )}
 
-        {reviewApplication.proofOfPaymentUrl && reviewApplication.status !== 'submitted' && (
+        {isApprovedLoan && (
           <div className="admin-review-section">
             <h3>Proof of Payment</h3>
             <p className="admin-review-note">
-              Disbursement proof saved when this application was approved.
+              {hasProofOfPayment
+                ? 'Proof of payment is saved. Choose another image to replace it.'
+                : `Attach the proof of payment at any time once the loan has been paid out. The applicant will receive an SMS confirming payment to their account or EFT${
+                  reviewApplication.status === 'approved' ? ', and the loan will move to Active' : ''
+                }.`}
             </p>
-            <div className="admin-proof-preview">
-              <SecureMedia
-                path={reviewApplication.proofOfPaymentUrl}
-                alt="Proof of payment"
+
+            {hasProofOfPayment && !proofOfPaymentPreview && (
+              <div className="admin-proof-preview">
+                <SecureMedia
+                  path={reviewApplication.proofOfPaymentUrl}
+                  alt="Proof of payment"
+                />
+              </div>
+            )}
+
+            <label className="admin-proof-upload" htmlFor="admin-proof-of-payment">
+              <input
+                id="admin-proof-of-payment"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleProofOfPaymentChange}
+                disabled={isBusy}
               />
-            </div>
+              <strong>
+                {proofOfPaymentName
+                  || (hasProofOfPayment ? 'Choose a replacement image' : 'Choose proof of payment image')}
+              </strong>
+              <span>Image files only (JPG, PNG, WEBP, GIF)</span>
+            </label>
+
+            {proofOfPaymentPreview && (
+              <div className="admin-proof-preview">
+                <img src={proofOfPaymentPreview} alt="Proof of payment preview" />
+                <div className="admin-proof-actions">
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--primary admin-btn--small"
+                    onClick={handleSaveProofOfPayment}
+                    disabled={isBusy}
+                  >
+                    {isSavingProof ? 'Saving...' : 'Save Proof of Payment'}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--ghost admin-btn--small"
+                    onClick={clearProofOfPayment}
+                    disabled={isBusy}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -353,7 +375,7 @@ function LoanReviewModal({
             type="button"
             className="admin-btn admin-btn--ghost"
             onClick={closeReviewModal}
-            disabled={isUpdatingApplication || Boolean(markingPaymentId)}
+            disabled={isBusy || Boolean(markingPaymentId)}
           >
             Close
           </button>
@@ -393,7 +415,7 @@ function LoanReviewModal({
               type="button"
               className="admin-btn admin-btn--primary"
               onClick={() => handleReviewDecision('active')}
-              disabled={isUpdatingApplication}
+              disabled={isBusy}
             >
               {isUpdatingApplication ? 'Saving...' : 'Activate Loan'}
             </button>

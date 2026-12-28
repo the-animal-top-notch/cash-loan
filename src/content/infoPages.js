@@ -1,3 +1,5 @@
+import { WHATSAPP_NOTE, WHATSAPP_NUMBER_INTERNATIONAL } from './contactDetails';
+
 export const INFO_PAGES = {
   'about-us': {
     title: 'About Us',
@@ -68,10 +70,11 @@ export const INFO_PAGES = {
       },
       {
         heading: 'Contact Details',
+        paragraphs: [`Please note: ${WHATSAPP_NOTE}`],
         list: [
           'Email: support@instantpath.com.na',
           'Phone: +264 61 000 0000',
-          'WhatsApp: +264 81 000 0000',
+          `WhatsApp: ${WHATSAPP_NUMBER_INTERNATIONAL}`,
           'Office: Independence Avenue, Windhoek, Namibia',
         ],
       },

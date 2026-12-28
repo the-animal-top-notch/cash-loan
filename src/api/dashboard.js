@@ -8,6 +8,10 @@ export function getDashboard(token) {
   return apiRequest('/api/dashboard', withToken(token));
 }
 
+export function getFinancialInsights(token) {
+  return apiRequest('/api/dashboard/financial-insights', withToken(token));
+}
+
 export function applyForLoan(token, payload) {
   return apiRequest('/api/dashboard/apply', {
     method: 'POST',

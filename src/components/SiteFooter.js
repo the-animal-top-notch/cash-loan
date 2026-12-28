@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import logo from '../assets/instant path.png';
+import WhatsAppIcon from './WhatsAppIcon';
+import { WHATSAPP_NOTE, WHATSAPP_NUMBER_DISPLAY, WHATSAPP_URL } from '../content/contactDetails';
 
 function SiteFooter() {
   return (
@@ -10,6 +12,18 @@ function SiteFooter() {
           <p>
             Empowering Namibia with transparent, digital-first financial solutions.
             Fast, fair, and focused on your path forward.
+          </p>
+          <a
+            className="footer-whatsapp"
+            href={WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <WhatsAppIcon size={20} />
+            <span>WhatsApp: {WHATSAPP_NUMBER_DISPLAY}</span>
+          </a>
+          <p className="footer-whatsapp-note">
+            <strong>Please note:</strong> {WHATSAPP_NOTE}
           </p>
           <div className="social-links">
             <a href="#footer" aria-label="Facebook">

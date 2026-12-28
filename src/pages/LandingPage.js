@@ -7,7 +7,6 @@ import { getLoanFees } from '../api/public';
 import '../App.css';
 
 const INTEREST_RATE = 0.3;
-const DEFAULT_NAMFISA_FEE_RATE = 0.01;
 
 const formatCurrency = (value, digits = 2) =>
   `N$ ${value.toLocaleString('en-NA', {
@@ -60,8 +59,10 @@ function LandingPage() {
   const [loanAmount, setLoanAmount] = useState(5000);
   const months = loanAmount >= 20000 ? 3 : loanAmount >= 10000 ? 2 : 1;
   const [activeTestimonial, setActiveTestimonial] = useState(1);
-  const [namfisaFeeRate, setNamfisaFeeRate] = useState(DEFAULT_NAMFISA_FEE_RATE);
-  const [namfisaFeePercent, setNamfisaFeePercent] = useState(1);
+  // Set by the admin and loaded from the API; null until it is known.
+  const [namfisaFeeRate, setNamfisaFeeRate] = useState(null);
+  const [namfisaFeePercent, setNamfisaFeePercent] = useState(null);
+  const [feeLoadFailed, setFeeLoadFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,10 +70,15 @@ function LandingPage() {
     async function loadLoanFees() {
       try {
         const response = await getLoanFees();
-        const rate = Number(response?.data?.namfisaFeeRate);
-        const percent = Number(response?.data?.namfisaFeePercent);
+        const rate = Number(response?.data?.namfisaFeeRate ?? NaN);
+        const percent = Number(response?.data?.namfisaFeePercent ?? NaN);
 
-        if (cancelled || !Number.isFinite(rate) || rate < 0) {
+        if (cancelled) {
+          return;
+        }
+
+        if (!Number.isFinite(rate) || rate < 0) {
+          setFeeLoadFailed(true);
           return;
         }
 
@@ -81,7 +87,9 @@ function LandingPage() {
           Number.isFinite(percent) ? percent : Math.round(rate * 10000) / 100
         );
       } catch {
-        // Keep the last known / default fee if the public settings API is unavailable.
+        if (!cancelled) {
+          setFeeLoadFailed(true);
+        }
       }
     }
 
@@ -94,12 +102,24 @@ function LandingPage() {
 
   const summary = useMemo(() => {
     const interest = loanAmount * INTEREST_RATE;
+
+    if (namfisaFeeRate === null) {
+      return { interest, namfisaFee: null, totalRepayable: null, monthly: null };
+    }
+
     const namfisaFee = loanAmount * namfisaFeeRate;
     const totalRepayable = loanAmount + interest + namfisaFee;
     const monthly = totalRepayable / months;
 
     return { interest, namfisaFee, totalRepayable, monthly };
   }, [loanAmount, months, namfisaFeeRate]);
+
+  const namfisaFeeText =
+    namfisaFeePercent === null ? 'NAMFISA fee' : `${namfisaFeePercent}% NAMFISA fee`;
+  const formatFeeDependent = (value, digits) => {
+    if (value !== null) return formatCurrency(value, digits);
+    return feeLoadFailed ? 'Unavailable' : 'Loading...';
+  };
 
   const shiftTestimonials = (direction) => {
     setActiveTestimonial((current) => {
@@ -216,7 +236,7 @@ function LandingPage() {
             <h2>How It Works</h2>
             <p>
               Four clear steps from registration to repayment. All loans attract a fixed 30% interest
-              plus a {namfisaFeePercent}% NAMFISA fee.
+              plus a {namfisaFeeText}.
             </p>
           </div>
 
@@ -238,7 +258,7 @@ function LandingPage() {
             <h2>Plan Your Path</h2>
             <p>
               Calculate your repayment instantly. All loans attract a fixed 30% interest,
-              plus a {namfisaFeePercent}% NAMFISA fee. Borrow up to 50%, 60%, or 70% of your salary depending on your tier.
+              plus a {namfisaFeeText}. Borrow up to 50%, 60%, or 70% of your salary depending on your tier.
             </p>
           </div>
 
@@ -311,19 +331,19 @@ function LandingPage() {
                   <strong>{formatCurrency(summary.interest)}</strong>
                 </div>
                 <div className="summary-row">
-                  <span>NAMFISA Fee ({namfisaFeePercent}%)</span>
-                  <strong>{formatCurrency(summary.namfisaFee)}</strong>
+                  <span>NAMFISA Fee{namfisaFeePercent === null ? '' : ` (${namfisaFeePercent}%)`}</span>
+                  <strong>{formatFeeDependent(summary.namfisaFee)}</strong>
                 </div>
               </div>
 
               <div className="summary-total">
                 <span>Total Repayable</span>
-                <strong>{formatCurrency(summary.totalRepayable)}</strong>
+                <strong>{formatFeeDependent(summary.totalRepayable)}</strong>
               </div>
 
               <div className="summary-monthly">
                 <span>Monthly</span>
-                <strong>{formatCurrency(summary.monthly, 3)}</strong>
+                <strong>{formatFeeDependent(summary.monthly, 3)}</strong>
               </div>
 
               <Link to="/login" className="btn btn-primary btn-block">

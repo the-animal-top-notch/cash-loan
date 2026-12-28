@@ -103,6 +103,7 @@ function AdminDashboardPage({ user, token }) {
   const [proofOfPaymentFile, setProofOfPaymentFile] = useState(null);
   const [proofOfPaymentPreview, setProofOfPaymentPreview] = useState('');
   const [proofOfPaymentName, setProofOfPaymentName] = useState('');
+  const [isSavingProof, setIsSavingProof] = useState(false);
 
   const showMessage = (text, type = 'success') => {
     setMessage(text);
@@ -336,7 +337,7 @@ function AdminDashboardPage({ user, token }) {
   }, []);
 
   const closeReviewModal = useCallback(() => {
-    if (isUpdatingApplication || markingPaymentId) {
+    if (isUpdatingApplication || isSavingProof || markingPaymentId) {
       return;
     }
 
@@ -345,7 +346,7 @@ function AdminDashboardPage({ user, token }) {
     setPaymentSummary(null);
     setDeductionDates([]);
     clearProofOfPayment();
-  }, [isUpdatingApplication, markingPaymentId, clearProofOfPayment]);
+  }, [isUpdatingApplication, isSavingProof, markingPaymentId, clearProofOfPayment]);
 
   useEffect(() => {
     if (!reviewApplication) {
@@ -717,20 +718,12 @@ function AdminDashboardPage({ user, token }) {
           await showError('Missing deduction dates', validationError);
           return;
         }
-
-        if (!proofOfPaymentFile) {
-          await showError(
-            'Proof of payment required',
-            'Attach a proof of payment image before approving this application.'
-          );
-          return;
-        }
       }
 
       const decisionCopy = {
         approved: {
           title: 'Approve application?',
-          text: `Approve the loan for ${reviewApplication.applicant.name}? Proof of payment will be saved and an SMS will confirm payment to their account/EFT.`,
+          text: `Approve the loan for ${reviewApplication.applicant.name}? They will receive an SMS. You can attach the proof of payment at any time afterwards.`,
           confirmText: 'Yes, approve',
         },
         active: {
@@ -773,8 +766,7 @@ function AdminDashboardPage({ user, token }) {
         reviewApplication.id,
         nextStatus,
         rejectionReason,
-        nextStatus === 'approved' ? deductionDates : null,
-        nextStatus === 'approved' ? proofOfPaymentFile : null
+        nextStatus === 'approved' ? deductionDates : null
       );
       clearProofOfPayment();
       setReviewApplication(null);
@@ -785,13 +777,58 @@ function AdminDashboardPage({ user, token }) {
       await showSuccess(
         `Application ${outcomeLabel}`,
         nextStatus === 'approved'
-          ? `Application for ${applicantName} has been approved. Proof of payment saved and SMS sent.`
+          ? `Application for ${applicantName} has been approved and an SMS was sent. Open the application again to attach the proof of payment once you have paid.`
           : `Application for ${applicantName} has been ${outcomeLabel}.`
       );
     } catch (error) {
       await showError('Could not update application', getApiErrorMessage(error));
     } finally {
       setIsUpdatingApplication(false);
+    }
+  };
+
+  const handleSaveProofOfPayment = async () => {
+    if (!reviewApplication || !proofOfPaymentFile) {
+      return;
+    }
+
+    const isReplacement = Boolean(reviewApplication.proofOfPaymentUrl);
+    const willActivate = reviewApplication.status === 'approved';
+    const activationNote = willActivate ? ' The loan will move to Active.' : '';
+    const applicantName = reviewApplication.applicant.name;
+    const confirmation = await confirmAction({
+      title: isReplacement ? 'Replace proof of payment?' : 'Save proof of payment?',
+      text: isReplacement
+        ? `Replace the saved proof of payment for ${applicantName}? No SMS will be sent.${activationNote}`
+        : `Save the proof of payment for ${applicantName}? An SMS will tell them payment has been completed to their account/EFT.${activationNote}`,
+      confirmButtonText: isReplacement ? 'Yes, replace' : 'Yes, save',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setIsSavingProof(true);
+
+    try {
+      const response = await adminApi.attachProofOfPayment(
+        token,
+        reviewApplication.id,
+        proofOfPaymentFile
+      );
+      setReviewApplication(response.data);
+      clearProofOfPayment();
+      await loadApplications();
+      await showSuccess(
+        isReplacement ? 'Proof of payment replaced' : 'Proof of payment saved',
+        isReplacement
+          ? `The proof of payment for ${applicantName} has been updated.`
+          : `Proof of payment saved and an SMS was sent to ${applicantName}.${willActivate ? ' The loan is now Active.' : ''}`
+      );
+    } catch (error) {
+      await showError('Could not save proof of payment', getApiErrorMessage(error));
+    } finally {
+      setIsSavingProof(false);
     }
   };
 
@@ -1332,6 +1369,8 @@ function AdminDashboardPage({ user, token }) {
         proofOfPaymentPreview={proofOfPaymentPreview}
         handleProofOfPaymentChange={handleProofOfPaymentChange}
         clearProofOfPayment={clearProofOfPayment}
+        isSavingProof={isSavingProof}
+        handleSaveProofOfPayment={handleSaveProofOfPayment}
         isLoadingPayments={isLoadingPayments}
         loanPayments={loanPayments}
         paymentSummary={paymentSummary}

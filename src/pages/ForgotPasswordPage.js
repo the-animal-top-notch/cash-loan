@@ -171,7 +171,7 @@ function ForgotPasswordPage() {
                 <input
                   id="reset-phone"
                   type="tel"
-                  placeholder={authApi.PHONE_PLACEHOLDER}
+                  placeholder="Enter your cellphone number"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   autoComplete="tel"
