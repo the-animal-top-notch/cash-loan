@@ -1363,6 +1363,8 @@ function AdminDashboardPage({ user, token }) {
         reviewApplication={reviewApplication}
         closeReviewModal={closeReviewModal}
         isUpdatingApplication={isUpdatingApplication}
+        namfisaFeeRate={loanFees?.namfisaFeeRate}
+        poolRemaining={lendingPool?.remainingAmount}
         deductionDates={deductionDates}
         handleFirstDeductionDateChange={handleFirstDeductionDateChange}
         proofOfPaymentName={proofOfPaymentName}

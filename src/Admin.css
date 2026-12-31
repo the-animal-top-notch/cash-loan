@@ -813,6 +813,181 @@
   margin-top: 1.25rem;
 }
 
+.admin-affordability-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.admin-affordability-head h3 {
+  margin-bottom: 0;
+}
+
+.admin-affordability-note {
+  margin: 0.5rem 0 0.9rem;
+  color: #6b7280;
+  font-size: 0.88rem;
+}
+
+.admin-affordability-verdict {
+  display: inline-flex;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.admin-affordability-verdict--low {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.admin-affordability-verdict--moderate {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.admin-affordability-verdict--high {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.admin-affordability-prefill {
+  margin-bottom: 0.9rem;
+}
+
+.admin-affordability-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.admin-affordability-deductions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.admin-affordability-deductions-head {
+  display: flex;
+  justify-content: space-between;
+  color: #111827;
+}
+
+.admin-affordability-deductions-head span {
+  color: #4b5563;
+  font-weight: 600;
+}
+
+.admin-affordability-deduction-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 0.6rem;
+}
+
+.admin-affordability-deduction-row input,
+.admin-affordability input[type='number'],
+.admin-affordability input[type='text'] {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+}
+
+.admin-affordability input:focus {
+  outline: none;
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(255, 106, 0, 0.12);
+}
+
+.admin-affordability-deductions .admin-btn--small {
+  align-self: flex-start;
+}
+
+.admin-affordability-net {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.admin-affordability-net span,
+.admin-affordability-net small {
+  display: block;
+  color: #6b7280;
+  font-size: 0.82rem;
+}
+
+.admin-affordability-net strong {
+  font-size: 1.25rem;
+  color: #111827;
+}
+
+.admin-affordability-override {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #111827;
+  font-size: 0.9rem;
+}
+
+.admin-affordability-result {
+  margin-top: 0.9rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+}
+
+.admin-affordability-result--low {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.admin-affordability-result--moderate {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.admin-affordability-result--high {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.admin-affordability-reasons {
+  margin: 0 0 0.85rem;
+  padding-left: 1.1rem;
+  color: #111827;
+  line-height: 1.5;
+}
+
+.admin-affordability-recommendation {
+  margin: 0 0 0.85rem;
+  color: #111827;
+}
+
+.admin-link-button {
+  margin-left: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--orange);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .admin-btn-spinner {
   width: 1rem;
   height: 1rem;
@@ -1291,7 +1466,9 @@
 
   .admin-form-grid,
   .admin-settings-grid,
-  .admin-review-grid {
+  .admin-review-grid,
+  .admin-affordability-inputs,
+  .admin-affordability-deduction-row {
     grid-template-columns: 1fr;
   }
 

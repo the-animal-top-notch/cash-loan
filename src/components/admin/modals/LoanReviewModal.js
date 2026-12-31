@@ -1,11 +1,14 @@
 import SecureMedia from '../../SecureMedia';
 import SecureDocumentPreview from '../../SecureDocumentPreview';
+import AffordabilityCheckPanel from '../AffordabilityCheckPanel';
 import { formatDate, statusClass } from '../../../pages/admin/adminFormatters';
 
 function LoanReviewModal({
   reviewApplication,
   closeReviewModal,
   isUpdatingApplication,
+  namfisaFeeRate,
+  poolRemaining,
   deductionDates,
   handleFirstDeductionDateChange,
   proofOfPaymentName,
@@ -235,6 +238,16 @@ function LoanReviewModal({
               </div>
             )}
           </div>
+        )}
+
+        {reviewApplication.status === 'submitted' && (
+          <AffordabilityCheckPanel
+            key={reviewApplication.id}
+            application={reviewApplication}
+            namfisaFeeRate={namfisaFeeRate}
+            poolRemaining={poolRemaining}
+            disabled={isUpdatingApplication}
+          />
         )}
 
         {reviewApplication.isEmergency && (

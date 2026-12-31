@@ -81,7 +81,7 @@ const EMPTY_PASSWORD_FORM = {
 };
 
 const DEFAULT_INTEREST_RATE = 0.3;
-const DEFAULT_NAMFISA_FEE_RATE = 0.01;
+const DEFAULT_NAMFISA_FEE_RATE = 0.0103;
 
 const DEFAULT_STATS = [
   { label: 'Pre-approved Limit', value: 'N$ 9,999', note: 'Tier 1 starting limit' },
