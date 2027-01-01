@@ -10,12 +10,9 @@ function WhatsAppButton() {
     return null;
   }
 
-  // The dashboard has its own fixed Logout button in the same corner.
-  const isDashboard = pathname.startsWith('/dashboard');
-
   return (
     <a
-      className={`whatsapp-button${isDashboard ? ' whatsapp-button--raised' : ''}`}
+      className="whatsapp-button"
       href={WHATSAPP_URL}
       target="_blank"
       rel="noopener noreferrer"

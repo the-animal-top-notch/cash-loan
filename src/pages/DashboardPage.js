@@ -421,6 +421,9 @@ function DashboardPage({ userName = 'User' }) {
   const exceedsEligibleMax = principal > 0 && principal > maxLoanAmount;
   const canApplyForLoan = Boolean(dashboardData?.canApplyForLoan);
   const applyBlockMessage = dashboardData?.applyBlockMessage || '';
+  const isMaintenanceApplyBlock =
+    applyBlockMessage === "The site is under maintenance. Please contact us on What's App.";
+  const applyActionDisabled = !canApplyForLoan && !isMaintenanceApplyBlock;
   const currentApplication = dashboardData?.currentApplication || applications[0] || null;
 
   const loadDashboardData = useCallback(async () => {
@@ -1800,14 +1803,14 @@ function DashboardPage({ userName = 'User' }) {
                 type="button"
                 className="btn-primary"
                 onClick={openApplyModal}
-                disabled={!canApplyForLoan}
-                title={!canApplyForLoan ? applyBlockMessage : undefined}
+                disabled={applyActionDisabled}
+                title={applyActionDisabled ? applyBlockMessage : undefined}
               >
                 Apply
               </button>
             </div>
 
-            {!canApplyForLoan && applyBlockMessage && (
+            {!canApplyForLoan && applyBlockMessage && !isMaintenanceApplyBlock && (
               <p className="auth-error">{applyBlockMessage}</p>
             )}
 
@@ -1828,7 +1831,7 @@ function DashboardPage({ userName = 'User' }) {
                   type="button"
                   className="btn-primary"
                   onClick={openApplyModal}
-                  disabled={!canApplyForLoan}
+                  disabled={applyActionDisabled}
                 >
                   Start New Application
                 </button>
