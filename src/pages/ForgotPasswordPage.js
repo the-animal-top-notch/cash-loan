@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import AuthShell, { FORGOT_PASSWORD_INFO } from '../components/AuthShell';
 import * as authApi from '../api/auth';
 import { getApiErrorMessage } from '../services/authStorage';
+import { getSiteStatus } from '../api/public';
 
 const OTP_LENGTH = 6;
 
@@ -18,12 +19,31 @@ function ForgotPasswordPage() {
   const [formError, setFormError] = useState('');
   const [formMessage, setFormMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState('');
 
   useEffect(() => {
     if (step === 'otp') {
       otpRefs.current[0]?.focus();
     }
   }, [step]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getSiteStatus()
+      .then((response) => {
+        if (!cancelled && response.data?.maintenanceMode) {
+          setMaintenanceMessage(
+            response.data.message || "The site is under maintenance. Please contact us on What's App."
+          );
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleRequestReset = async (event) => {
     event.preventDefault();
@@ -151,10 +171,12 @@ function ForgotPasswordPage() {
           <span className="auth-tab is-active">Forgot Password</span>
         </div>
 
-        {formError && <p className="auth-error">{formError}</p>}
-        {formMessage && <p className="auth-success">{formMessage}</p>}
+        {(maintenanceMessage || formError) && (
+          <p className="auth-error">{maintenanceMessage || formError}</p>
+        )}
+        {formMessage && !maintenanceMessage && <p className="auth-success">{formMessage}</p>}
 
-        {step === 'request' && (
+        {step === 'request' && !maintenanceMessage && (
           <>
             <h2>Forgot your password?</h2>
             <p className="auth-card-sub">
@@ -188,7 +210,7 @@ function ForgotPasswordPage() {
           </>
         )}
 
-        {step === 'otp' && (
+        {step === 'otp' && !maintenanceMessage && (
           <>
             <h2>Enter verification code</h2>
             <p className="auth-card-sub">
@@ -247,7 +269,7 @@ function ForgotPasswordPage() {
           </>
         )}
 
-        {step === 'reset' && (
+        {step === 'reset' && !maintenanceMessage && (
           <>
             <h2>Create a new password</h2>
             <p className="auth-card-sub">

@@ -20,6 +20,21 @@ export function applyForLoan(token, payload) {
   });
 }
 
+export function acceptLoanOffer(token, applicationId, payload) {
+  return apiRequest(`/api/dashboard/applications/${applicationId}/accept`, {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export function declineLoanOffer(token, applicationId) {
+  return apiRequest(`/api/dashboard/applications/${applicationId}/decline`, {
+    method: 'POST',
+    token,
+  });
+}
+
 export function updateApplication(token, applicationId, payload) {
   return apiRequest(`/api/dashboard/applications/${applicationId}`, {
     method: 'PATCH',

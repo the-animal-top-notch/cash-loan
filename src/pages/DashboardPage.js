@@ -200,12 +200,38 @@ function getApplicationStatusClass(displayStatus) {
 
   if (
     displayStatus === 'Submitted (pending review)'
+    || displayStatus === 'Awaiting your acceptance'
     || displayStatus === 'Pending'
   ) {
     return 'application-status application-status--pending';
   }
 
   return 'application-status application-status--pending';
+}
+
+function renderAdditionalImages(application) {
+  const images = application?.additionalImages || [];
+
+  if (images.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="loan-additional-images">
+      <h3>Additional Images</h3>
+      <div className="loan-additional-image-grid">
+        {images.map((image) => (
+          <figure key={`additional-image-${application.id}-${image.slot}`}>
+            <SecureMedia
+              path={image.url || image.path}
+              alt={image.name || `Additional image ${image.slot}`}
+            />
+            <figcaption>{image.name || `Image ${image.slot}`}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function renderLoanSchedule(application) {
@@ -234,6 +260,18 @@ function renderLoanSchedule(application) {
             </span>
           </article>
         ))}
+      </div>
+    );
+  }
+
+  if (application.displayStatus === 'Awaiting your acceptance') {
+    return (
+      <div className="repayment-schedule-cards">
+        <article className="repayment-schedule-card repayment-schedule-card--info">
+          <p className="loan-details-note">
+            Accept this loan to approve it. The deduction dates are set on the loan.
+          </p>
+        </article>
       </div>
     );
   }
@@ -325,6 +363,17 @@ function DashboardPage({ userName = 'User' }) {
   const [applyDocuments, setApplyDocuments] = useState(EMPTY_APPLY_DOCUMENTS);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isSubmittingApply, setIsSubmittingApply] = useState(false);
+  const [acceptOffer, setAcceptOffer] = useState(null);
+  const [acceptSalary, setAcceptSalary] = useState('');
+  const [acceptDocuments, setAcceptDocuments] = useState(EMPTY_APPLY_DOCUMENTS);
+  const [acceptError, setAcceptError] = useState('');
+  const [isAcceptingOffer, setIsAcceptingOffer] = useState(false);
+  const [decliningOfferId, setDecliningOfferId] = useState(null);
+  const [acceptExistingPreviews, setAcceptExistingPreviews] = useState({});
+  const [isLoadingAcceptPreviews, setIsLoadingAcceptPreviews] = useState(false);
+  const [viewingApplication, setViewingApplication] = useState(null);
+  const [viewDocumentPreviews, setViewDocumentPreviews] = useState({});
+  const [isLoadingViewPreviews, setIsLoadingViewPreviews] = useState(false);
   const [isLoadingEditDocuments, setIsLoadingEditDocuments] = useState(false);
   const [isSubmittingNomination, setIsSubmittingNomination] = useState(false);
   const [isSubmittingIssue, setIsSubmittingIssue] = useState(false);
@@ -646,6 +695,245 @@ function DashboardPage({ userName = 'User' }) {
     });
 
     return formData;
+  };
+
+  const closeAcceptOffer = (force = false) => {
+    if (isAcceptingOffer && force !== true) {
+      return;
+    }
+
+    setAcceptDocuments((current) => {
+      Object.values(current).forEach((doc) => revokePreviewUrl(doc?.previewUrl));
+      return EMPTY_APPLY_DOCUMENTS;
+    });
+    setAcceptExistingPreviews((current) => {
+      Object.values(current).forEach((previewUrl) => revokePreviewUrl(previewUrl));
+      return {};
+    });
+    setAcceptOffer(null);
+    setAcceptSalary('');
+    setAcceptError('');
+    setIsLoadingAcceptPreviews(false);
+  };
+
+  const closeViewApplication = () => {
+    setViewDocumentPreviews((current) => {
+      Object.values(current).forEach((previewUrl) => revokePreviewUrl(previewUrl));
+      return {};
+    });
+    setViewingApplication(null);
+    setIsLoadingViewPreviews(false);
+  };
+
+  const openViewApplication = async (application) => {
+    setViewingApplication(application);
+    setViewDocumentPreviews((current) => {
+      Object.values(current).forEach((previewUrl) => revokePreviewUrl(previewUrl));
+      return {};
+    });
+
+    const documents = application.documents || {};
+    const paths = APPLY_DOCUMENT_FIELDS
+      .map((field) => documents[field.key]?.path || documents[field.key]?.data)
+      .filter(Boolean);
+
+    if (paths.length === 0) {
+      return;
+    }
+
+    setIsLoadingViewPreviews(true);
+
+    try {
+      const previews = {};
+
+      for (const field of APPLY_DOCUMENT_FIELDS) {
+        const document = documents[field.key];
+        const assetPath = document?.path || document?.data;
+
+        if (!assetPath) {
+          continue;
+        }
+
+        try {
+          previews[field.key] = await createSecureFileObjectUrl(assetPath);
+        } catch {
+          previews[field.key] = '';
+        }
+      }
+
+      setViewDocumentPreviews(previews);
+    } finally {
+      setIsLoadingViewPreviews(false);
+    }
+  };
+
+  const openAcceptOffer = async (application) => {
+    setAcceptOffer(application);
+    setAcceptSalary('');
+    setAcceptError('');
+    setAcceptDocuments(EMPTY_APPLY_DOCUMENTS);
+    setAcceptExistingPreviews((current) => {
+      Object.values(current).forEach((previewUrl) => revokePreviewUrl(previewUrl));
+      return {};
+    });
+
+    const documents = application.documents || {};
+    const paths = APPLY_DOCUMENT_FIELDS.map((field) => documents[field.key]?.path || documents[field.key]?.data).filter(Boolean);
+
+    if (paths.length === 0) {
+      return;
+    }
+
+    setIsLoadingAcceptPreviews(true);
+
+    try {
+      const previews = {};
+
+      for (const field of APPLY_DOCUMENT_FIELDS) {
+        const document = documents[field.key];
+        const assetPath = document?.path || document?.data;
+
+        if (!assetPath) {
+          continue;
+        }
+
+        try {
+          previews[field.key] = await createSecureFileObjectUrl(assetPath);
+        } catch {
+          previews[field.key] = '';
+        }
+      }
+
+      setAcceptExistingPreviews(previews);
+    } finally {
+      setIsLoadingAcceptPreviews(false);
+    }
+  };
+
+  const handleAcceptDocChange = (docKey, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    if (!isPdfFile(file)) {
+      setAcceptError('Only PDF documents are allowed.');
+      return;
+    }
+
+    if (file.size > MAX_UPLOAD_FILE_MB * 1024 * 1024) {
+      setAcceptError(`Each document must be ${MAX_UPLOAD_FILE_MB}MB or smaller.`);
+      return;
+    }
+
+    setAcceptError('');
+    setAcceptDocuments((current) => {
+      revokePreviewUrl(current[docKey]?.previewUrl);
+
+      return {
+        ...current,
+        [docKey]: {
+          name: file.name,
+          size: file.size,
+          previewUrl: URL.createObjectURL(file),
+          file,
+        },
+      };
+    });
+  };
+
+  const handleAcceptLoanOffer = async (event) => {
+    event.preventDefault();
+
+    if (!acceptOffer) {
+      return;
+    }
+
+    const existingDocuments = acceptOffer.documents || {};
+    const documentsAlreadyProvided = APPLY_DOCUMENT_FIELDS.every(
+      (field) => existingDocuments[field.key]?.path || existingDocuments[field.key]?.name
+    );
+    const salary = Number(acceptSalary);
+
+    if (!documentsAlreadyProvided && (!salary || salary <= 0)) {
+      setAcceptError('Please enter your monthly salary.');
+      return;
+    }
+
+    const missingLabels = APPLY_DOCUMENT_FIELDS.filter(
+      (field) => !existingDocuments[field.key] && !acceptDocuments[field.key]
+    ).map((field) => field.label);
+
+    if (missingLabels.length > 0) {
+      setAcceptError(`Please upload: ${missingLabels.join(', ')}.`);
+      return;
+    }
+
+    const confirmation = await confirmAction({
+      title: 'Accept this loan?',
+      text: `Accept the loan of ${acceptOffer.loanAmountFormatted}? The loan will be approved.`,
+      confirmButtonText: 'Yes, accept',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    const formData = new FormData();
+    if (salary > 0) {
+      formData.append('monthlySalary', String(salary));
+    }
+    APPLY_DOCUMENT_FIELDS.forEach((field) => {
+      const doc = acceptDocuments[field.key];
+      if (doc?.file) {
+        formData.append(field.key, doc.file, doc.name);
+      }
+    });
+
+    setIsAcceptingOffer(true);
+    setAcceptError('');
+
+    try {
+      await dashboardApi.acceptLoanOffer(token, acceptOffer.id, formData);
+      closeAcceptOffer(true);
+      await loadDashboardData();
+      await showSuccess(
+        'Loan accepted',
+        'Your loan has been approved.'
+      );
+    } catch (error) {
+      setAcceptError(getApiErrorMessage(error, 'Unable to accept this loan.'));
+    } finally {
+      setIsAcceptingOffer(false);
+    }
+  };
+
+  const handleDeclineLoanOffer = async (application) => {
+    const confirmation = await confirmAction({
+      title: 'Decline this loan?',
+      text: `Decline the loan of ${application.loanAmountFormatted}? You can apply again afterwards.`,
+      confirmButtonText: 'Yes, decline',
+      icon: 'warning',
+      confirmButtonColor: '#c0392b',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setDecliningOfferId(application.id);
+
+    try {
+      await dashboardApi.declineLoanOffer(token, application.id);
+      await loadDashboardData();
+      await showSuccess('Loan declined', 'The loan offer has been declined.');
+    } catch (error) {
+      await showError('Could not decline', getApiErrorMessage(error, 'Unable to decline this loan.'));
+    } finally {
+      setDecliningOfferId(null);
+    }
   };
 
   const handleDeleteApplication = async (application) => {
@@ -1231,9 +1519,11 @@ function DashboardPage({ userName = 'User' }) {
 
   const welcomeStatus = dashboardData?.currentStatus || 'No Active Loan';
   const creditUsed = dashboardData?.creditUsedPercent ?? 0;
-  const lastApprovalText = dashboardData?.lastApprovalMinutes
-    ? `Your last application was approved in ${dashboardData.lastApprovalMinutes} minutes.`
-    : 'Submit your first loan application to get started.';
+  const lastApprovalText = dashboardData?.currentStatus === 'Awaiting your acceptance'
+    ? 'A loan has been created for you. Open Apply to accept or decline it.'
+    : dashboardData?.lastApprovalMinutes
+      ? `Your last application was approved in ${dashboardData.lastApprovalMinutes} minutes.`
+      : 'Submit your first loan application to get started.';
 
   const standardDocFields = APPLY_DOCUMENT_FIELDS;
   const reviewDocFields = APPLY_DOCUMENT_FIELDS;
@@ -1465,6 +1755,7 @@ function DashboardPage({ userName = 'User' }) {
                   <h3>Repayment Schedule</h3>
                   {renderLoanSchedule(currentApplication)}
                 </div>
+                {renderAdditionalImages(currentApplication)}
               </section>
             )}
 
@@ -1579,10 +1870,13 @@ function DashboardPage({ userName = 'User' }) {
                         </td>
                         <td data-label="Deduction & Collection" className="applications-table-cell--stack">
                           {renderLoanSchedule(application)}
+                          {renderAdditionalImages(application)}
                         </td>
                         <td data-label="Reason" className="applications-table-cell--stack">
                           {application.displayStatus === 'Rejected' && application.decisionReason ? (
                             <span className="application-decision-reason">{application.decisionReason}</span>
+                          ) : application.displayStatus === 'Awaiting your acceptance' ? (
+                            <span className="loan-details-note">Accept this loan to send it for review</span>
                           ) : application.displayStatus === 'Submitted (pending review)' ? (
                             <span className="loan-details-note">Awaiting review</span>
                           ) : (
@@ -1590,8 +1884,39 @@ function DashboardPage({ userName = 'User' }) {
                           )}
                         </td>
                         <td data-label="Actions">
-                          {application.canUpdate || application.canDelete ? (
-                            <div className="application-actions-inline">
+                          <div className="application-actions-inline">
+                            <button
+                              type="button"
+                              className="btn-nominee-edit"
+                              onClick={() => openViewApplication(application)}
+                            >
+                              View
+                            </button>
+                          {application.canAccept || application.canDecline ? (
+                            <>
+                              {application.canAccept ? (
+                                <button
+                                  type="button"
+                                  className="btn-nominee-edit"
+                                  onClick={() => openAcceptOffer(application)}
+                                  disabled={decliningOfferId === application.id}
+                                >
+                                  Accept
+                                </button>
+                              ) : null}
+                              {application.canDecline ? (
+                                <button
+                                  type="button"
+                                  className="btn-application-delete"
+                                  onClick={() => handleDeclineLoanOffer(application)}
+                                  disabled={decliningOfferId === application.id}
+                                >
+                                  {decliningOfferId === application.id ? 'Declining...' : 'Decline'}
+                                </button>
+                              ) : null}
+                            </>
+                          ) : application.canUpdate || application.canDelete ? (
+                            <>
                               {application.canUpdate ? (
                                 <button
                                   type="button"
@@ -1614,10 +1939,9 @@ function DashboardPage({ userName = 'User' }) {
                                     : 'Delete'}
                                 </button>
                               ) : null}
-                            </div>
-                          ) : (
-                            '—'
-                          )}
+                            </>
+                          ) : null}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -2247,6 +2571,353 @@ function DashboardPage({ userName = 'User' }) {
           </section>
         )}
       </main>
+
+      {viewingApplication && (
+        <div
+          className="apply-modal-overlay"
+          onClick={closeViewApplication}
+          role="presentation"
+        >
+          <div
+            className="apply-modal"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="view-loan-title"
+          >
+            <div className="apply-modal-header">
+              <div>
+                <h2 id="view-loan-title">Loan Application</h2>
+                <p>Full details for this loan application.</p>
+              </div>
+              <button
+                type="button"
+                className="apply-modal-close"
+                onClick={closeViewApplication}
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="loan-details-grid">
+              <div className="loan-details-item">
+                <span>Status</span>
+                <strong>
+                  <span className={getApplicationStatusClass(viewingApplication.displayStatus)}>
+                    {viewingApplication.displayStatus}
+                  </span>
+                </strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Loan Amount</span>
+                <strong>{viewingApplication.loanAmountFormatted}</strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Purpose</span>
+                <strong>{viewingApplication.loanPurpose}</strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Repayment Term</span>
+                <strong>
+                  {viewingApplication.repaymentTermMonths} month
+                  {viewingApplication.repaymentTermMonths === 1 ? '' : 's'}
+                </strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Interest ({interestPercent}%)</span>
+                <strong>
+                  {viewingApplication.interestAmountFormatted
+                    || formatCurrency(viewingApplication.interestAmount)}
+                </strong>
+              </div>
+              <div className="loan-details-item">
+                <span>NAMFISA Fee</span>
+                <strong>
+                  {viewingApplication.namfisaFeeFormatted
+                    || formatCurrency(viewingApplication.namfisaFee)}
+                </strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Total Repayable</span>
+                <strong>{viewingApplication.totalRepayableFormatted}</strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Monthly Payment</span>
+                <strong>{viewingApplication.monthlyPaymentFormatted}</strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Receive Funds By</span>
+                <strong>
+                  {PAYOUT_METHODS.find((method) => method.value === viewingApplication.payoutMethod)?.label
+                    || 'Not specified'}
+                </strong>
+              </div>
+              <div className="loan-details-item">
+                <span>Submitted</span>
+                <strong>{formatNominationDate(viewingApplication.createdAt)}</strong>
+              </div>
+              {viewingApplication.decisionReason ? (
+                <div className="loan-details-item">
+                  <span>Reason</span>
+                  <strong>{viewingApplication.decisionReason}</strong>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="loan-details-schedule">
+              <h3>Repayment Schedule</h3>
+              {renderLoanSchedule(viewingApplication)}
+            </div>
+
+            {renderAdditionalImages(viewingApplication)}
+
+            <div className="loan-details-schedule">
+              <h3>Documents</h3>
+              {isLoadingViewPreviews && (
+                <p className="community-message">Loading document previews...</p>
+              )}
+              {APPLY_DOCUMENT_FIELDS.map((field) => {
+                const document = viewingApplication.documents?.[field.key];
+                const previewUrl = viewDocumentPreviews[field.key] || '';
+
+                return (
+                  <div key={field.key} className="accept-loan-doc">
+                    <strong>{field.label}</strong>
+                    {document ? (
+                      <span className="loan-details-note">{document.name || 'Uploaded'}</span>
+                    ) : (
+                      <span className="loan-details-note">Not uploaded</span>
+                    )}
+                    {previewUrl ? (
+                      <div className="apply-doc-preview">
+                        <div className="apply-doc-preview-head">
+                          <div>
+                            <strong>{field.label}</strong>
+                            <span>{document?.name}</span>
+                          </div>
+                          <a
+                            href={previewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="doc-selected-link"
+                          >
+                            Open
+                          </a>
+                        </div>
+                        <iframe
+                          src={previewUrl}
+                          title={`${field.label} preview`}
+                          className="apply-doc-preview-frame"
+                        />
+                      </div>
+                    ) : document && !isLoadingViewPreviews ? (
+                      <p className="loan-details-note">Preview unavailable for this document.</p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="apply-modal-actions">
+              <button type="button" className="btn-secondary" onClick={closeViewApplication}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {acceptOffer && (
+        <div
+          className="apply-modal-overlay"
+          onClick={closeAcceptOffer}
+          role="presentation"
+        >
+          <div
+            className="apply-modal"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="accept-loan-title"
+          >
+            <div className="apply-modal-header">
+              <div>
+                <h2 id="accept-loan-title">Accept Loan</h2>
+                <p>
+                  Review the loan created for you, including the deduction dates, then accept it to approve the loan.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="apply-modal-close"
+                onClick={closeAcceptOffer}
+                disabled={isAcceptingOffer}
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+
+            <form className="application-form" onSubmit={handleAcceptLoanOffer}>
+              <div className="form-grid">
+                <label>
+                  Loan Amount
+                  <input type="text" value={acceptOffer.loanAmountFormatted} readOnly disabled />
+                </label>
+                <label>
+                  Repayment Term
+                  <input
+                    type="text"
+                    value={`${acceptOffer.repaymentTermMonths} month${acceptOffer.repaymentTermMonths === 1 ? '' : 's'}`}
+                    readOnly
+                    disabled
+                  />
+                </label>
+                <label>
+                  Interest ({interestPercent}%)
+                  <input
+                    type="text"
+                    value={acceptOffer.interestAmountFormatted || formatCurrency(acceptOffer.interestAmount)}
+                    readOnly
+                    disabled
+                  />
+                </label>
+                <label>
+                  NAMFISA Fee
+                  <input
+                    type="text"
+                    value={acceptOffer.namfisaFeeFormatted || formatCurrency(acceptOffer.namfisaFee)}
+                    readOnly
+                    disabled
+                  />
+                </label>
+                <label>
+                  Total Repayable
+                  <input type="text" value={acceptOffer.totalRepayableFormatted} readOnly disabled />
+                </label>
+                <label>
+                  Monthly Payment
+                  <input type="text" value={acceptOffer.monthlyPaymentFormatted} readOnly disabled />
+                </label>
+                <label>
+                  Receive Funds By
+                  <input
+                    type="text"
+                    value={PAYOUT_METHODS.find((method) => method.value === acceptOffer.payoutMethod)?.label || 'Not specified'}
+                    readOnly
+                    disabled
+                  />
+                </label>
+                {(acceptOffer.deductionDates || []).map((deductionDate) => (
+                  <label key={`accept-deduction-${deductionDate.installmentNumber}`}>
+                    Month {deductionDate.installmentNumber} deduction date
+                    <input type="text" value={deductionDate.dueDateFormatted} readOnly disabled />
+                  </label>
+                ))}
+                {!APPLY_DOCUMENT_FIELDS.every((field) => acceptOffer.documents?.[field.key]) && (
+                  <label>
+                    Monthly Salary (N$)
+                    <input
+                      type="number"
+                      min={1}
+                      step="any"
+                      placeholder="e.g. 10000"
+                      value={acceptSalary}
+                      onChange={(event) => {
+                        setAcceptSalary(event.target.value);
+                        setAcceptError('');
+                      }}
+                      disabled={isAcceptingOffer}
+                      required
+                    />
+                  </label>
+                )}
+              </div>
+
+              {isLoadingAcceptPreviews && (
+                <p className="community-message">Loading document previews...</p>
+              )}
+
+              {APPLY_DOCUMENT_FIELDS.map((field) => {
+                const existingDocument = acceptOffer.documents?.[field.key];
+                const selectedDocument = acceptDocuments[field.key];
+                const previewUrl = acceptExistingPreviews[field.key] || selectedDocument?.previewUrl || '';
+
+                return (
+                  <div key={field.key} className="accept-loan-doc">
+                    <label>
+                      {field.label}
+                      {existingDocument ? (
+                        <span className="loan-details-note">
+                          {existingDocument.name || 'Uploaded'}
+                        </span>
+                      ) : (
+                        <>
+                          <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            onChange={(event) => handleAcceptDocChange(field.key, event)}
+                            disabled={isAcceptingOffer}
+                          />
+                          {selectedDocument ? (
+                            <span className="loan-details-note">{selectedDocument.name}</span>
+                          ) : (
+                            <span className="loan-details-note">{field.description}</span>
+                          )}
+                        </>
+                      )}
+                    </label>
+                    {previewUrl ? (
+                      <div className="apply-doc-preview">
+                        <div className="apply-doc-preview-head">
+                          <div>
+                            <strong>{field.label}</strong>
+                            <span>{existingDocument?.name || selectedDocument?.name}</span>
+                          </div>
+                          <a
+                            href={previewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="doc-selected-link"
+                          >
+                            Open
+                          </a>
+                        </div>
+                        <iframe
+                          src={previewUrl}
+                          title={`${field.label} preview`}
+                          className="apply-doc-preview-frame"
+                        />
+                      </div>
+                    ) : existingDocument && !isLoadingAcceptPreviews ? (
+                      <p className="loan-details-note">Preview unavailable for this document.</p>
+                    ) : null}
+                  </div>
+                );
+              })}
+
+              {renderAdditionalImages(acceptOffer)}
+
+              {acceptError && <p className="auth-error">{acceptError}</p>}
+
+              <div className="apply-modal-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={closeAcceptOffer}
+                  disabled={isAcceptingOffer}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={isAcceptingOffer}>
+                  {isAcceptingOffer ? 'Accepting...' : 'Accept Loan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showApplyModal && (
         <div

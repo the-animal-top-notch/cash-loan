@@ -12,9 +12,36 @@ function AdminsSection({
   handleSaveAdmin,
   handleEditAdmin,
   handleDeleteAdmin,
+  maintenanceMode,
+  isSavingMaintenance,
+  handleToggleMaintenance,
 }) {
   return (
     <>
+      <section className="admin-panel">
+        <div className="admin-panel-head">
+          <div>
+            <h2>Site Maintenance</h2>
+            <p>
+              Turn this on to stop clients from registering, resetting a password, or applying for a loan.
+            </p>
+          </div>
+        </div>
+        <label className="admin-maintenance-toggle">
+          <input
+            type="checkbox"
+            checked={Boolean(maintenanceMode)}
+            onChange={handleToggleMaintenance}
+            disabled={isSavingMaintenance}
+          />
+          <span>
+            {maintenanceMode
+              ? "On. The site is under maintenance. Please contact us on What's App."
+              : 'Off. Clients can register, reset a password, and apply for a loan.'}
+          </span>
+        </label>
+      </section>
+
       {!isLoading && (
         <section className="admin-metrics admin-metrics--duo">
           <article className="admin-metric-card">

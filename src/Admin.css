@@ -748,6 +748,38 @@
   background: #fff;
 }
 
+.admin-additional-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.admin-additional-image {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.admin-additional-image span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.admin-additional-image img {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
 .admin-review-docs {
   margin: 0 0 0.75rem;
   padding-left: 1.1rem;
@@ -1281,6 +1313,43 @@
   margin-bottom: 1rem;
 }
 
+.admin-client-form-note {
+  margin-bottom: 1rem;
+  color: #4b5563;
+  font-size: 0.9rem;
+}
+
+.admin-loan-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.admin-loan-doc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.admin-loan-doc-preview .admin-action-link {
+  align-self: flex-start;
+  margin: 0.55rem 0.7rem 0;
+}
+
+.admin-loan-doc-preview .admin-review-doc-frame {
+  height: 220px;
+}
+
+.admin-field-hint {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
 .admin-form label {
   display: flex;
   flex-direction: column;
@@ -1333,6 +1402,18 @@
 .admin-checkbox-field input[type='checkbox'] {
   width: 1.1rem;
   height: 1.1rem;
+}
+
+.admin-maintenance-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.admin-maintenance-toggle input {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 @media (max-width: 1100px) {

@@ -4,6 +4,7 @@ import AuthShell, { SIGNUP_INFO } from '../components/AuthShell';
 import * as authApi from '../api/auth';
 import { NAMIBIAN_REGIONS, REGION_TOWNS } from '../content/regions';
 import { getApiErrorMessage, saveAuth } from '../services/authStorage';
+import { getSiteStatus } from '../api/public';
 
 const OTP_LENGTH = 6;
 
@@ -23,6 +24,7 @@ function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [formError, setFormError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState('');
 
   const availableTowns = region ? REGION_TOWNS[region] : [];
 
@@ -40,6 +42,24 @@ function SignupPage() {
       otpRefs.current[0]?.focus();
     }
   }, [step]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getSiteStatus()
+      .then((response) => {
+        if (!cancelled && response.data?.maintenanceMode) {
+          setMaintenanceMessage(
+            response.data.message || "The site is under maintenance. Please contact us on What's App."
+          );
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSendCode = async (event) => {
     event.preventDefault();
@@ -190,9 +210,11 @@ function SignupPage() {
           </span>
         </div>
 
-        {formError && <p className="auth-error">{formError}</p>}
+        {(maintenanceMessage || formError) && (
+          <p className="auth-error">{maintenanceMessage || formError}</p>
+        )}
 
-        {step === 'phone' && (
+        {step === 'phone' && !maintenanceMessage && (
           <>
             <h2>Verify your cellphone</h2>
             <p className="auth-card-sub">
@@ -239,7 +261,7 @@ function SignupPage() {
           </>
         )}
 
-        {step === 'otp' && (
+        {step === 'otp' && !maintenanceMessage && (
           <>
             <h2>Enter verification code</h2>
             <p className="auth-card-sub">
@@ -298,7 +320,7 @@ function SignupPage() {
           </>
         )}
 
-        {step === 'details' && (
+        {step === 'details' && !maintenanceMessage && (
           <>
             <h2>Basic information</h2>
             <p className="auth-card-sub">

@@ -113,6 +113,18 @@ export function updateAdminLendingPool(token, availableToLoan) {
   });
 }
 
+export function getSiteMaintenance(token) {
+  return apiRequest('/api/admin/site-maintenance', { token });
+}
+
+export function updateSiteMaintenance(token, maintenanceMode) {
+  return apiRequest('/api/admin/site-maintenance', {
+    method: 'PATCH',
+    token,
+    body: { maintenanceMode },
+  });
+}
+
 export function getAdminLoanFees(token) {
   return apiRequest('/api/admin/loan-fees', { token });
 }
@@ -142,6 +154,17 @@ export function updateApplicationStatus(
     method: 'PATCH',
     token,
     body,
+  });
+}
+
+export function attachAdditionalImage(token, id, slot, imageFile) {
+  const formData = new FormData();
+  formData.append('additionalImage', imageFile);
+
+  return apiRequest(`/api/admin/applications/${id}/additional-images/${slot}`, {
+    method: 'PATCH',
+    token,
+    body: formData,
   });
 }
 
@@ -195,6 +218,22 @@ export function markPaymentReceived(token, paymentId) {
   return apiRequest(`/api/admin/payments/${paymentId}/receive`, {
     method: 'PATCH',
     token,
+  });
+}
+
+export function createAdminLoan(token, payload) {
+  return apiRequest('/api/admin/applications', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export function createAdminClient(token, payload) {
+  return apiRequest('/api/admin/users', {
+    method: 'POST',
+    token,
+    body: payload,
   });
 }
 

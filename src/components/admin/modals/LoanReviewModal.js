@@ -17,6 +17,10 @@ function LoanReviewModal({
   clearProofOfPayment,
   isSavingProof,
   handleSaveProofOfPayment,
+  additionalImageDrafts,
+  handleAdditionalImageChange,
+  handleSaveAdditionalImage,
+  savingAdditionalImageSlot,
   isLoadingPayments,
   loanPayments,
   paymentSummary,
@@ -32,7 +36,8 @@ function LoanReviewModal({
 
   const isApprovedLoan = ['approved', 'active', 'closed'].includes(reviewApplication.status);
   const hasProofOfPayment = Boolean(reviewApplication.proofOfPaymentUrl);
-  const isBusy = isUpdatingApplication || isSavingProof;
+  const isBusy = isUpdatingApplication || isSavingProof || Boolean(savingAdditionalImageSlot);
+  const additionalImages = reviewApplication.additionalImages || [];
 
   return (
     <div
@@ -124,6 +129,16 @@ function LoanReviewModal({
             </div>
           </div>
         </div>
+
+        {reviewApplication.status === 'awaiting_acceptance' && (
+          <div className="admin-review-section">
+            <h3>Waiting for the client</h3>
+            <p className="admin-review-note">
+              This loan was created for the client and is waiting for them to accept it. No SMS has
+              been sent. Once the client accepts, the loan is approved.
+            </p>
+          </div>
+        )}
 
         {reviewApplication.status === 'submitted' && (
           <>
@@ -240,7 +255,7 @@ function LoanReviewModal({
           </div>
         )}
 
-        {reviewApplication.status === 'submitted' && (
+        {reviewApplication.status === 'submitted' && !reviewApplication.createdByAdmin && (
           <AffordabilityCheckPanel
             key={reviewApplication.id}
             application={reviewApplication}
@@ -288,6 +303,59 @@ function LoanReviewModal({
                   <p className="admin-review-doc-missing">Document not uploaded for this application.</p>
                 )}
               </article>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="admin-review-section">
+          <h3>Additional Images</h3>
+          <p className="admin-review-note">
+            Attach up to 4 images. The client can see these images on their dashboard.
+          </p>
+
+          <div className="admin-additional-images">
+            {[1, 2, 3, 4].map((slot) => {
+              const savedImage = additionalImages.find((image) => image.slot === slot);
+              const draft = additionalImageDrafts?.[slot];
+
+              return (
+                <article key={`additional-image-${slot}`} className="admin-additional-image">
+                  <strong>Image {slot}</strong>
+                  <span>{draft?.name || savedImage?.name || 'No image attached'}</span>
+
+                  {draft?.previewUrl ? (
+                    <img src={draft.previewUrl} alt={`Attachment ${slot} preview`} />
+                  ) : savedImage?.url ? (
+                    <SecureMedia
+                      path={savedImage.url}
+                      alt={savedImage.name || `Additional image ${slot}`}
+                    />
+                  ) : null}
+
+                  <label className="admin-proof-upload" htmlFor={`admin-additional-image-${slot}`}>
+                    <input
+                      id={`admin-additional-image-${slot}`}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={(event) => handleAdditionalImageChange(slot, event)}
+                      disabled={isBusy}
+                    />
+                    <strong>{savedImage ? 'Choose a replacement image' : 'Choose an image'}</strong>
+                    <span>Image files only (JPG, PNG, WEBP, GIF)</span>
+                  </label>
+
+                  {draft?.file && (
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--primary admin-btn--small"
+                      onClick={() => handleSaveAdditionalImage(slot)}
+                      disabled={isBusy}
+                    >
+                      {savingAdditionalImageSlot === slot ? 'Saving...' : 'Save Image'}
+                    </button>
+                  )}
+                </article>
               );
             })}
           </div>
@@ -401,6 +469,17 @@ function LoanReviewModal({
           >
             {isExportingApplication ? 'Downloading...' : 'Download Record'}
           </button>
+
+          {reviewApplication.status === 'awaiting_acceptance' && (
+            <button
+              type="button"
+              className="admin-btn admin-btn--danger"
+              onClick={() => handleReviewDecision('rejected')}
+              disabled={isUpdatingApplication}
+            >
+              Cancel Loan
+            </button>
+          )}
 
           {reviewApplication.status === 'submitted' && (
             <>

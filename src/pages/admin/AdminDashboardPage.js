@@ -39,6 +39,40 @@ import {
   TABLE_PAGE_SIZE,
 } from './adminConstants';
 
+const EMPTY_CLIENT_FORM = {
+  firstName: '',
+  lastName: '',
+  phone: '',
+  age: '',
+  region: '',
+  town: '',
+  password: '',
+};
+
+const EMPTY_LOAN_FORM = {
+  userId: '',
+  clientName: '',
+  clientPhone: '',
+  clientRegion: '',
+  clientTown: '',
+  monthlySalary: '',
+  loanAmount: '',
+  payoutMethod: '',
+  firstDeductionDate: '',
+};
+
+const LOAN_DOCUMENT_FIELDS = [
+  { key: 'certifiedId', label: 'Certified ID' },
+  { key: 'bankStatement', label: 'Bank Statement' },
+  { key: 'payslip', label: 'Latest Payslip' },
+];
+
+const EMPTY_LOAN_DOCUMENTS = {
+  certifiedId: null,
+  bankStatement: null,
+  payslip: null,
+};
+
 function AdminDashboardPage({ user, token }) {
   const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState(user);
@@ -92,6 +126,8 @@ function AdminDashboardPage({ user, token }) {
   const [loanFees, setLoanFees] = useState(null);
   const [namfisaFeeInput, setNamfisaFeeInput] = useState('1');
   const [isSavingLoanFees, setIsSavingLoanFees] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [isSavingMaintenance, setIsSavingMaintenance] = useState(false);
   const [isExportingAll, setIsExportingAll] = useState(false);
   const [exportingUserId, setExportingUserId] = useState(null);
   const [isExportingApplication, setIsExportingApplication] = useState(false);
@@ -104,6 +140,8 @@ function AdminDashboardPage({ user, token }) {
   const [proofOfPaymentPreview, setProofOfPaymentPreview] = useState('');
   const [proofOfPaymentName, setProofOfPaymentName] = useState('');
   const [isSavingProof, setIsSavingProof] = useState(false);
+  const [additionalImageDrafts, setAdditionalImageDrafts] = useState({});
+  const [savingAdditionalImageSlot, setSavingAdditionalImageSlot] = useState(null);
 
   const showMessage = (text, type = 'success') => {
     setMessage(text);
@@ -121,7 +159,16 @@ function AdminDashboardPage({ user, token }) {
   const [profitSummary, setProfitSummary] = useState(null);
   const [profitMonth, setProfitMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [updatingLoanBlockUserId, setUpdatingLoanBlockUserId] = useState(null);
+  const [showClientForm, setShowClientForm] = useState(false);
+  const [clientForm, setClientForm] = useState(EMPTY_CLIENT_FORM);
+  const [isCreatingClient, setIsCreatingClient] = useState(false);
   const [isExportingUsers, setIsExportingUsers] = useState(false);
+  const [showLoanForm, setShowLoanForm] = useState(false);
+  const [loanForm, setLoanForm] = useState(EMPTY_LOAN_FORM);
+  const [loanClients, setLoanClients] = useState([]);
+  const [isLoadingLoanClients, setIsLoadingLoanClients] = useState(false);
+  const [isCreatingLoan, setIsCreatingLoan] = useState(false);
+  const [loanDocuments, setLoanDocuments] = useState(EMPTY_LOAN_DOCUMENTS);
 
   const loadActivityStats = useCallback(async () => {
     const response = await adminApi.getAdminActivityStats(token);
@@ -231,6 +278,11 @@ function AdminDashboardPage({ user, token }) {
     setAdminStats(response.data.stats || { totalAdmins: 0, totalSuperAdmins: 0 });
   }, [token]);
 
+  const loadSiteMaintenance = useCallback(async () => {
+    const response = await adminApi.getSiteMaintenance(token);
+    setMaintenanceMode(Boolean(response.data.maintenanceMode));
+  }, [token]);
+
   useEffect(() => {
     const load = async () => {
       setIsLoading(true);
@@ -262,7 +314,7 @@ function AdminDashboardPage({ user, token }) {
         }
 
         if (activeNav === 'admins' && canManageAdmins) {
-          await loadAdmins();
+          await Promise.all([loadAdmins(), loadSiteMaintenance()]);
         }
       } catch (error) {
         if (error.status === 401 || error.status === 403) {
@@ -278,7 +330,7 @@ function AdminDashboardPage({ user, token }) {
     };
 
     load();
-  }, [activeNav, canManageAdmins, loadActivityStats, loadProfitSummary, loadAdmins, loadApplications, loadIssues, loadSuggestions, loadLendingPool, loadLoanFees, loadUsers, navigate]);
+  }, [activeNav, canManageAdmins, loadActivityStats, loadProfitSummary, loadAdmins, loadSiteMaintenance, loadApplications, loadIssues, loadSuggestions, loadLendingPool, loadLoanFees, loadUsers, navigate]);
 
   const closeSidebar = useCallback(() => {
     setSidebarOpen(false);
@@ -336,8 +388,19 @@ function AdminDashboardPage({ user, token }) {
     }
   }, []);
 
+  const clearAdditionalImageDrafts = useCallback(() => {
+    setAdditionalImageDrafts((current) => {
+      Object.values(current).forEach((draft) => {
+        if (draft?.previewUrl) {
+          URL.revokeObjectURL(draft.previewUrl);
+        }
+      });
+      return {};
+    });
+  }, []);
+
   const closeReviewModal = useCallback(() => {
-    if (isUpdatingApplication || isSavingProof || markingPaymentId) {
+    if (isUpdatingApplication || isSavingProof || markingPaymentId || savingAdditionalImageSlot) {
       return;
     }
 
@@ -346,7 +409,15 @@ function AdminDashboardPage({ user, token }) {
     setPaymentSummary(null);
     setDeductionDates([]);
     clearProofOfPayment();
-  }, [isUpdatingApplication, isSavingProof, markingPaymentId, clearProofOfPayment]);
+    clearAdditionalImageDrafts();
+  }, [
+    isUpdatingApplication,
+    isSavingProof,
+    markingPaymentId,
+    savingAdditionalImageSlot,
+    clearProofOfPayment,
+    clearAdditionalImageDrafts,
+  ]);
 
   useEffect(() => {
     if (!reviewApplication) {
@@ -417,6 +488,7 @@ function AdminDashboardPage({ user, token }) {
   const openReviewModal = async (application) => {
     clearMessage();
     clearProofOfPayment();
+    clearAdditionalImageDrafts();
     setReviewApplication(application);
     setLoanPayments([]);
     setPaymentSummary(null);
@@ -677,9 +749,12 @@ function AdminDashboardPage({ user, token }) {
     let rejectionReason = '';
 
     if (nextStatus === 'rejected') {
+      const awaitingAcceptance = reviewApplication.status === 'awaiting_acceptance';
       const rejectResult = await Swal.fire({
-        title: 'Reject application?',
-        text: `Provide a reason for rejecting ${reviewApplication.applicant.name}'s application. This will be sent to the applicant.`,
+        title: awaitingAcceptance ? 'Cancel this loan?' : 'Reject application?',
+        text: awaitingAcceptance
+          ? `Cancel the loan created for ${reviewApplication.applicant.name}? No SMS will be sent.`
+          : `Provide a reason for rejecting ${reviewApplication.applicant.name}'s application. This will be sent to the applicant.`,
         input: 'textarea',
         inputLabel: 'Rejection reason',
         inputPlaceholder: 'Explain why this application was rejected...',
@@ -701,7 +776,7 @@ function AdminDashboardPage({ user, token }) {
         showCancelButton: true,
         confirmButtonColor: '#c0392b',
         cancelButtonColor: '#6b7280',
-        confirmButtonText: 'Reject application',
+        confirmButtonText: reviewApplication.status === 'awaiting_acceptance' ? 'Cancel loan' : 'Reject application',
         cancelButtonText: 'Cancel',
       });
 
@@ -784,6 +859,70 @@ function AdminDashboardPage({ user, token }) {
       await showError('Could not update application', getApiErrorMessage(error));
     } finally {
       setIsUpdatingApplication(false);
+    }
+  };
+
+  const handleAdditionalImageChange = async (slot, event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      event.target.value = '';
+      await showError('Invalid file type', 'Additional images must be image files.');
+      return;
+    }
+
+    setAdditionalImageDrafts((current) => {
+      if (current[slot]?.previewUrl) {
+        URL.revokeObjectURL(current[slot].previewUrl);
+      }
+
+      return {
+        ...current,
+        [slot]: {
+          file,
+          name: file.name,
+          previewUrl: URL.createObjectURL(file),
+        },
+      };
+    });
+  };
+
+  const handleSaveAdditionalImage = async (slot) => {
+    const draft = additionalImageDrafts[slot];
+
+    if (!reviewApplication || !draft?.file) {
+      return;
+    }
+
+    setSavingAdditionalImageSlot(slot);
+
+    try {
+      const response = await adminApi.attachAdditionalImage(
+        token,
+        reviewApplication.id,
+        slot,
+        draft.file
+      );
+      setReviewApplication(response.data);
+      setAdditionalImageDrafts((current) => {
+        if (current[slot]?.previewUrl) {
+          URL.revokeObjectURL(current[slot].previewUrl);
+        }
+
+        const next = { ...current };
+        delete next[slot];
+        return next;
+      });
+      await loadApplications();
+      await showSuccess('Image saved', `Additional image ${slot} is now visible to the client.`);
+    } catch (error) {
+      await showError('Could not save image', getApiErrorMessage(error));
+    } finally {
+      setSavingAdditionalImageSlot(null);
     }
   };
 
@@ -899,6 +1038,36 @@ function AdminDashboardPage({ user, token }) {
       await showError('Could not update fee', getApiErrorMessage(error));
     } finally {
       setIsSavingLoanFees(false);
+    }
+  };
+
+  const handleToggleMaintenance = async (event) => {
+    const nextMode = event.target.checked;
+    const confirmation = await confirmAction({
+      title: nextMode ? 'Turn on maintenance?' : 'Turn off maintenance?',
+      text: nextMode
+        ? "Clients will not be able to register, reset a password, or apply for a loan. The site is under maintenance. Please contact us on What's App."
+        : 'Clients will be able to register, reset a password, and apply for a loan again.',
+      confirmButtonText: nextMode ? 'Yes, turn on' : 'Yes, turn off',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setIsSavingMaintenance(true);
+
+    try {
+      const response = await adminApi.updateSiteMaintenance(token, nextMode);
+      setMaintenanceMode(Boolean(response.data.maintenanceMode));
+      await showSuccess(
+        nextMode ? 'Maintenance on' : 'Maintenance off',
+        response.message
+      );
+    } catch (error) {
+      await showError('Could not update maintenance', getApiErrorMessage(error));
+    } finally {
+      setIsSavingMaintenance(false);
     }
   };
 
@@ -1050,6 +1219,279 @@ function AdminDashboardPage({ user, token }) {
       showMessage(getApiErrorMessage(error, 'Unable to download user records.'), 'error');
     } finally {
       setIsExportingUsers(false);
+    }
+  };
+
+  const handleToggleClientForm = () => {
+    setShowClientForm((current) => !current);
+    setClientForm(EMPTY_CLIENT_FORM);
+  };
+
+  const handleClientFormChange = (event) => {
+    const { name, value } = event.target;
+    setClientForm((current) => ({
+      ...current,
+      [name]: value,
+      ...(name === 'region' ? { town: '' } : {}),
+    }));
+  };
+
+  const handleCreateClient = async (event) => {
+    event.preventDefault();
+
+    if (!isValidPhone(clientForm.phone)) {
+      await showError('Check the phone number', PHONE_FORMAT_MESSAGE);
+      return;
+    }
+
+    if (
+      clientForm.password.length < 8
+      || !/[A-Z]/.test(clientForm.password)
+      || !/[a-z]/.test(clientForm.password)
+      || !/[0-9]/.test(clientForm.password)
+    ) {
+      await showError(
+        'Choose a stronger password',
+        'The temporary password must be at least 8 characters and include an uppercase letter, a lowercase letter and a number.'
+      );
+      return;
+    }
+
+    const clientName = `${clientForm.firstName.trim()} ${clientForm.lastName.trim()}`;
+    const confirmation = await confirmAction({
+      title: 'Create client account?',
+      text: `Create an account for ${clientName}? They will sign in with their phone number and the temporary password.`,
+      confirmButtonText: 'Yes, create',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setIsCreatingClient(true);
+
+    try {
+      await adminApi.createAdminClient(token, {
+        firstName: clientForm.firstName.trim(),
+        lastName: clientForm.lastName.trim(),
+        phone: clientForm.phone.trim(),
+        age: Number(clientForm.age),
+        region: clientForm.region,
+        town: clientForm.town,
+        password: clientForm.password,
+      });
+
+      setShowClientForm(false);
+      setClientForm(EMPTY_CLIENT_FORM);
+      setPage(1);
+      await loadUsers();
+      await showSuccess(
+        'Client created',
+        `${clientName} can now sign in with their phone number and the temporary password.`
+      );
+    } catch (error) {
+      await showError('Could not create client', getApiErrorMessage(error));
+    } finally {
+      setIsCreatingClient(false);
+    }
+  };
+
+  const loadLoanClients = async () => {
+    setIsLoadingLoanClients(true);
+
+    try {
+      const firstPage = await adminApi.getAdminUsers(token, {
+        search: '',
+        page: 1,
+        limit: 100,
+      });
+      const users = [...(firstPage.data.users || [])];
+      const totalPages = firstPage.data.pagination?.totalPages || 1;
+
+      for (let pageNumber = 2; pageNumber <= totalPages; pageNumber += 1) {
+        const nextPage = await adminApi.getAdminUsers(token, {
+          search: '',
+          page: pageNumber,
+          limit: 100,
+        });
+        users.push(...(nextPage.data.users || []));
+      }
+
+      setLoanClients(users);
+    } catch (error) {
+      setLoanClients([]);
+      await showError('Could not load clients', getApiErrorMessage(error));
+    } finally {
+      setIsLoadingLoanClients(false);
+    }
+  };
+
+  const clearLoanDocuments = () => {
+    setLoanDocuments((current) => {
+      Object.values(current).forEach((document) => {
+        if (document?.previewUrl) {
+          URL.revokeObjectURL(document.previewUrl);
+        }
+      });
+      return EMPTY_LOAN_DOCUMENTS;
+    });
+  };
+
+  const handleToggleLoanForm = () => {
+    if (showLoanForm) {
+      setShowLoanForm(false);
+      setLoanForm(EMPTY_LOAN_FORM);
+      clearLoanDocuments();
+      setLoanClients([]);
+      return;
+    }
+
+    setShowLoanForm(true);
+    setLoanForm(EMPTY_LOAN_FORM);
+    clearLoanDocuments();
+    loadLoanClients();
+  };
+
+  const handleLoanDocumentChange = (docKey, event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+    if (!isPdf) {
+      showError('Check the document', 'Only PDF documents are allowed.');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      showError('Check the document', 'Each document must be 5MB or smaller.');
+      return;
+    }
+
+    setLoanDocuments((current) => {
+      if (current[docKey]?.previewUrl) {
+        URL.revokeObjectURL(current[docKey].previewUrl);
+      }
+
+      return {
+        ...current,
+        [docKey]: {
+          file,
+          name: file.name,
+          previewUrl: URL.createObjectURL(file),
+        },
+      };
+    });
+  };
+
+  const handleLoanFormChange = (event) => {
+    const { name, value } = event.target;
+    setLoanForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  };
+
+  const handleLoanClientChange = (event) => {
+    const userId = event.target.value;
+    const client = loanClients.find((item) => String(item.id) === String(userId));
+
+    setLoanForm((current) => ({
+      ...current,
+      userId,
+      clientName: client?.name || '',
+      clientPhone: client?.phone || '',
+      clientRegion: client?.region || '',
+      clientTown: client?.town || '',
+    }));
+  };
+
+  const handleCreateLoan = async (event) => {
+    event.preventDefault();
+
+    if (!loanForm.userId) {
+      await showError('Choose a client', 'Search for the client and select them before creating the loan.');
+      return;
+    }
+
+    const amount = Number(loanForm.loanAmount);
+    const salary = Number(loanForm.monthlySalary);
+
+    if (!Number.isFinite(salary) || salary <= 0) {
+      await showError('Enter the monthly salary', 'Monthly salary is required and must be greater than 0.');
+      return;
+    }
+
+    if (!Number.isFinite(amount) || amount < 500) {
+      await showError('Check the loan amount', 'Enter a loan amount of at least N$500.');
+      return;
+    }
+
+    if (!loanForm.payoutMethod) {
+      await showError('Choose a payout method', 'Select Account Transfer or EFT.');
+      return;
+    }
+
+    const termMonths = amount >= 20000 ? 3 : amount >= 10000 ? 2 : 1;
+    const deductionSchedule = buildDeductionSchedule(loanForm.firstDeductionDate, termMonths);
+
+    if (!loanForm.firstDeductionDate || deductionSchedule.length !== termMonths || deductionSchedule.some((date) => !date)) {
+      await showError('Set the deduction date', 'Set the Month 1 deduction date before creating the loan.');
+      return;
+    }
+
+    const missingDocuments = LOAN_DOCUMENT_FIELDS.filter((field) => !loanDocuments[field.key]).map(
+      (field) => field.label
+    );
+
+    if (missingDocuments.length > 0) {
+      await showError('Upload the documents', `Please upload: ${missingDocuments.join(', ')}.`);
+      return;
+    }
+
+    const confirmation = await confirmAction({
+      title: 'Create this loan?',
+      text: `Create a loan of N$ ${amount.toLocaleString('en-NA')} for ${loanForm.clientName}? They must accept it on their dashboard. Once they accept, the loan is approved. No SMS will be sent.`,
+      confirmButtonText: 'Yes, create',
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setIsCreatingLoan(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('userId', String(loanForm.userId));
+      formData.append('monthlySalary', String(salary));
+      formData.append('loanAmount', String(amount));
+      formData.append('payoutMethod', loanForm.payoutMethod);
+      formData.append('firstDeductionDate', loanForm.firstDeductionDate);
+      LOAN_DOCUMENT_FIELDS.forEach((field) => {
+        formData.append(field.key, loanDocuments[field.key].file, loanDocuments[field.key].name);
+      });
+
+      await adminApi.createAdminLoan(token, formData);
+
+      setShowLoanForm(false);
+      setLoanForm(EMPTY_LOAN_FORM);
+      clearLoanDocuments();
+      setLoanClients([]);
+      setPage(1);
+      await loadApplications();
+      await showSuccess(
+        'Loan created',
+        `${loanForm.clientName} must accept the loan on their dashboard. Once they accept, it is approved. No SMS was sent.`
+      );
+    } catch (error) {
+      await showError('Could not create loan', getApiErrorMessage(error));
+    } finally {
+      setIsCreatingLoan(false);
     }
   };
 
@@ -1373,6 +1815,10 @@ function AdminDashboardPage({ user, token }) {
         clearProofOfPayment={clearProofOfPayment}
         isSavingProof={isSavingProof}
         handleSaveProofOfPayment={handleSaveProofOfPayment}
+        additionalImageDrafts={additionalImageDrafts}
+        handleAdditionalImageChange={handleAdditionalImageChange}
+        handleSaveAdditionalImage={handleSaveAdditionalImage}
+        savingAdditionalImageSlot={savingAdditionalImageSlot}
         isLoadingPayments={isLoadingPayments}
         loanPayments={loanPayments}
         paymentSummary={paymentSummary}
@@ -1470,6 +1916,18 @@ function AdminDashboardPage({ user, token }) {
           exportingUserId={exportingUserId}
           handleDownloadUserApplications={handleDownloadUserApplications}
           openReviewModal={openReviewModal}
+          showLoanForm={showLoanForm}
+          loanForm={loanForm}
+          loanClients={loanClients}
+          isLoadingLoanClients={isLoadingLoanClients}
+          isCreatingLoan={isCreatingLoan}
+          loanDocuments={loanDocuments}
+          loanDocumentFields={LOAN_DOCUMENT_FIELDS}
+          handleToggleLoanForm={handleToggleLoanForm}
+          handleLoanFormChange={handleLoanFormChange}
+          handleLoanClientChange={handleLoanClientChange}
+          handleLoanDocumentChange={handleLoanDocumentChange}
+          handleCreateLoan={handleCreateLoan}
         />
       )}
 
@@ -1519,6 +1977,12 @@ function AdminDashboardPage({ user, token }) {
           handleToggleUserLoanBlock={handleToggleUserLoanBlock}
           isExportingUsers={isExportingUsers}
           handleDownloadAllUsers={handleDownloadAllUsers}
+          showClientForm={showClientForm}
+          clientForm={clientForm}
+          isCreatingClient={isCreatingClient}
+          handleToggleClientForm={handleToggleClientForm}
+          handleClientFormChange={handleClientFormChange}
+          handleCreateClient={handleCreateClient}
         />
       )}
 
@@ -1537,7 +2001,11 @@ function AdminDashboardPage({ user, token }) {
           handleSaveAdmin={handleSaveAdmin}
           handleEditAdmin={handleEditAdmin}
           handleDeleteAdmin={handleDeleteAdmin}
+          maintenanceMode={maintenanceMode}
+          isSavingMaintenance={isSavingMaintenance}
+          handleToggleMaintenance={handleToggleMaintenance}
         />
+
       )}
 
       {activeNav === 'settings' && (

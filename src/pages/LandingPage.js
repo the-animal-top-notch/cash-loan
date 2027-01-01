@@ -14,6 +14,41 @@ const formatCurrency = (value, digits = 2) =>
     maximumFractionDigits: digits,
   })}`;
 
+const responsibleBorrowingTips = [
+  {
+    title: 'Borrow only what you need',
+    text: 'Request the amount that solves the need, not the maximum you qualify for. A smaller loan costs less in interest and fees.',
+  },
+  {
+    title: 'Check the full repayment first',
+    text: 'Use the calculator above before you apply. Every loan carries 30% interest plus the NAMFISA fee, and the total repayable is shown before you submit.',
+  },
+  {
+    title: 'Make sure the repayment fits your salary',
+    text: 'Your loan is limited to a share of your salary for your tier. Leave enough after the repayment for rent, food, transport and your other commitments.',
+  },
+  {
+    title: 'Know your deduction dates',
+    text: 'Once your loan is approved, the deduction dates appear on your dashboard. Make sure the money is available on each date.',
+  },
+  {
+    title: 'Repay to grow your limit',
+    text: 'Each installment you repay counts towards the next tier, which raises both your loan limit and the share of salary you can borrow.',
+  },
+  {
+    title: 'Finish one loan before the next',
+    text: 'You can hold only one application or loan at a time. A new application opens once your current loan is fully repaid.',
+  },
+  {
+    title: 'Give true information',
+    text: 'Enter your real salary and upload genuine documents. Incorrect details can lead to a declined application or a loan you cannot afford.',
+  },
+  {
+    title: 'Ask early if you may miss a payment',
+    text: 'If something changes, contact us before the deduction date. Our WhatsApp line is for enquiries only, and applications are accepted only through this website.',
+  },
+];
+
 const testimonials = [
   {
     quote:
@@ -414,6 +449,28 @@ function LandingPage() {
               Contact Advisor
             </Link>
           </div>
+        </section>
+
+        <section className="responsible-tips" aria-labelledby="responsible-tips-title">
+          <div className="responsible-tips-header">
+            <h2 id="responsible-tips-title">Tips to Be a Responsible Loan Client</h2>
+            <p>
+              A loan should make life easier, not harder. These tips help you borrow
+              safely and build a stronger borrowing record with Instant Path.
+            </p>
+          </div>
+
+          <ol className="responsible-tips-grid">
+            {responsibleBorrowingTips.map((tip, index) => (
+              <li key={tip.title} className="responsible-tip-card">
+                <span className="responsible-tip-number" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <h3>{tip.title}</h3>
+                <p>{tip.text}</p>
+              </li>
+            ))}
+          </ol>
         </section>
       </main>
 
