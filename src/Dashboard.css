@@ -1553,12 +1553,17 @@
   }
 }
 
-.loan-details-card {
+.loan-details-card,
+.bank-details-card {
   margin-top: 1.5rem;
   padding: 1.5rem;
   background: #ffffff;
   border: 1px solid #e4e8ed;
   border-radius: 20px;
+}
+
+.bank-details-card {
+  margin-bottom: 1.5rem;
 }
 
 .loan-details-grid {

@@ -82,6 +82,23 @@ const EMPTY_PASSWORD_FORM = {
 
 const DEFAULT_INTEREST_RATE = 0.3;
 const DEFAULT_NAMFISA_FEE_RATE = 0.0103;
+const OUTSTANDING_LOAN_STATUSES = ['approved', 'active'];
+const COMPANY_BANK_DETAILS = [
+  { label: 'Bank', value: 'Bank Windhoek' },
+  { label: 'Bank account holder', value: 'Instant Path Cash Loan CC' },
+  { label: 'Bank account', value: '8059226897' },
+  { label: 'Bank type', value: 'Cheque Account' },
+];
+
+function formatReferencePhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+
+  if (digits.startsWith('264') && digits.length >= 12) {
+    return `0${digits.slice(3)}`;
+  }
+
+  return phone || '';
+}
 
 const DEFAULT_STATS = [
   { label: 'Pre-approved Limit', value: 'N$ 9,999', note: 'Tier 1 starting limit' },
@@ -425,6 +442,33 @@ function DashboardPage({ userName = 'User' }) {
     applyBlockMessage === "The site is under maintenance. Please contact us on What's App.";
   const applyActionDisabled = !canApplyForLoan && !isMaintenanceApplyBlock;
   const currentApplication = dashboardData?.currentApplication || applications[0] || null;
+  const hasOutstandingLoan =
+    dashboardData?.currentStatus === 'Active Loan'
+    || OUTSTANDING_LOAN_STATUSES.includes(dashboardData?.activeLoanStatus)
+    || Number(dashboardData?.activeLoanBalance) > 0
+    || applications.some((application) => OUTSTANDING_LOAN_STATUSES.includes(application.status));
+  const repaymentReference = formatReferencePhone(auth?.user?.phone) || 'Your cellphone number';
+
+  const renderCompanyBankDetails = () => (
+    <section className="bank-details-card">
+      <div className="section-head">
+        <h2>Bank Details</h2>
+        <p>Use these details when making a repayment. Use your cellphone number as the reference.</p>
+      </div>
+      <div className="loan-details-grid">
+        {COMPANY_BANK_DETAILS.map((item) => (
+          <div key={item.label} className="loan-details-item">
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
+          </div>
+        ))}
+        <div className="loan-details-item">
+          <span>Reference</span>
+          <strong>{repaymentReference}</strong>
+        </div>
+      </div>
+    </section>
+  );
 
   const loadDashboardData = useCallback(async () => {
     if (!token) {
@@ -1709,6 +1753,8 @@ function DashboardPage({ userName = 'User' }) {
               </div>
             </section>
 
+            {hasOutstandingLoan && renderCompanyBankDetails()}
+
             {currentApplication && (
               <section className="loan-details-card">
                 <div className="section-head">
@@ -1821,6 +1867,8 @@ function DashboardPage({ userName = 'User' }) {
             )}
 
             {applyMessage && <p className="community-message">{applyMessage}</p>}
+
+            {hasOutstandingLoan && renderCompanyBankDetails()}
 
             {isLoadingDashboard ? (
               <p className="community-message">Loading your applications...</p>
